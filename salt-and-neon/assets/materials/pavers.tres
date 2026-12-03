@@ -1,0 +1,16 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/textures/ground/pavers_PavingStones130_color.jpg" id="1_50t0a"]
+[ext_resource type="Texture2D" path="res://assets/textures/ground/pavers_PavingStones130_normal.jpg" id="2_jxshf"]
+[ext_resource type="Texture2D" path="res://assets/textures/ground/pavers_PavingStones130_rough.jpg" id="3_wjidu"]
+
+[resource]
+albedo_color = Color(1, 0.93, 0.88, 1)
+albedo_texture = ExtResource("1_50t0a")
+roughness_texture = ExtResource("3_wjidu")
+normal_enabled = true
+normal_texture = ExtResource("2_jxshf")
+uv1_scale = Vector3(0.33333334, 0.33333334, 0.33333334)
+uv1_triplanar = true
+uv1_world_triplanar = true
+texture_filter = 5

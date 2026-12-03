@@ -1,0 +1,16 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/textures/ground/asphalt_Asphalt026C_color.jpg" id="1_qk73k"]
+[ext_resource type="Texture2D" path="res://assets/textures/ground/asphalt_Asphalt026C_normal.jpg" id="2_35mhl"]
+[ext_resource type="Texture2D" path="res://assets/textures/ground/asphalt_Asphalt026C_rough.jpg" id="3_efqgw"]
+
+[resource]
+albedo_color = Color(0.8, 0.8, 0.82, 1)
+albedo_texture = ExtResource("1_qk73k")
+roughness_texture = ExtResource("3_efqgw")
+normal_enabled = true
+normal_texture = ExtResource("2_35mhl")
+uv1_scale = Vector3(0.16666667, 0.16666667, 0.16666667)
+uv1_triplanar = true
+uv1_world_triplanar = true
+texture_filter = 5

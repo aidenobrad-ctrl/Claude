@@ -1,0 +1,16 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/textures/ground/sand_Ground080_color.jpg" id="1_l1ovw"]
+[ext_resource type="Texture2D" path="res://assets/textures/ground/sand_Ground080_normal.jpg" id="2_q5nrb"]
+[ext_resource type="Texture2D" path="res://assets/textures/ground/sand_Ground080_rough.jpg" id="3_n68rx"]
+
+[resource]
+albedo_color = Color(1, 0.97, 0.9, 1)
+albedo_texture = ExtResource("1_l1ovw")
+roughness_texture = ExtResource("3_n68rx")
+normal_enabled = true
+normal_texture = ExtResource("2_q5nrb")
+uv1_scale = Vector3(0.16666667, 0.16666667, 0.16666667)
+uv1_triplanar = true
+uv1_world_triplanar = true
+texture_filter = 5

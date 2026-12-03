@@ -1,0 +1,43 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://assets/shaders/water.gdshader" id="1_4ybrf"]
+
+[sub_resource type="FastNoiseLite" id="FastNoiseLite_t54ft"]
+seed = 11
+frequency = 0.012
+fractal_octaves = 3
+
+[sub_resource type="NoiseTexture2D" id="NoiseTexture2D_c3asf"]
+noise = SubResource("FastNoiseLite_t54ft")
+seamless = true
+as_normal_map = true
+bump_strength = 5.0
+
+[sub_resource type="FastNoiseLite" id="FastNoiseLite_v3gde"]
+seed = 23
+frequency = 0.02
+fractal_octaves = 3
+
+[sub_resource type="NoiseTexture2D" id="NoiseTexture2D_3bbmv"]
+noise = SubResource("FastNoiseLite_v3gde")
+seamless = true
+as_normal_map = true
+bump_strength = 5.0
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_4ybrf")
+shader_parameter/shallow_color = Color(0.12, 0.72, 0.72, 1)
+shader_parameter/deep_color = Color(0.02, 0.16, 0.3, 1)
+shader_parameter/depth_fade = 6.0
+shader_parameter/clarity_depth = 1.8
+shader_parameter/refraction_strength = null
+shader_parameter/normal_a = SubResource("NoiseTexture2D_c3asf")
+shader_parameter/normal_b = SubResource("NoiseTexture2D_3bbmv")
+shader_parameter/normal_tiling = null
+shader_parameter/normal_strength = null
+shader_parameter/flow_a = null
+shader_parameter/flow_b = null
+shader_parameter/foam_color = null
+shader_parameter/foam_distance = null
+shader_parameter/roughness_value = null

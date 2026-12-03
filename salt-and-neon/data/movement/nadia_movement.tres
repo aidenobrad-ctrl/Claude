@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="MovementProfile" format=3]
+
+[ext_resource type="Script" path="res://src/characters/movement_profile.gd" id="1_mp"]
+
+[resource]
+script = ExtResource("1_mp")
+walk_speed = 1.6
+run_speed = 4.3
+sprint_speed = 7.2
+turn_rate = 13.0
+jump_height = 1.15
+swim_speed = 1.5
+swim_sprint_speed = 2.8
+swim_enter_depth = 1.2
+swim_exit_depth = 1.05
+swim_float_depth = 1.15
+stamina_max = 110.0
+sprint_drain = 11.0

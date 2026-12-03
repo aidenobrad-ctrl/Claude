@@ -1,0 +1,57 @@
+{
+  "cal": {
+    "triangles": 7148,
+    "height_m": 1.878,
+    "materials": [
+      "cal_Skin",
+      "cal_Shirt",
+      "cal_Pants",
+      "cal_Shoes",
+      "cal_Sole",
+      "cal_Hair",
+      "cal_EyeWhite",
+      "cal_Iris",
+      "cal_Lips",
+      "cal_Gold"
+    ],
+    "clips": {
+      "idle": {
+        "frames": 72,
+        "loop": true
+      },
+      "walk": {
+        "frames": 32,
+        "loop": true
+      },
+      "run": {
+        "frames": 22,
+        "loop": true
+      },
+      "sprint": {
+        "frames": 17,
+        "loop": true
+      },
+      "jump": {
+        "frames": 10,
+        "loop": false
+      },
+      "fall": {
+        "frames": 24,
+        "loop": true
+      },
+      "land": {
+        "frames": 12,
+        "loop": false
+      },
+      "swim_idle": {
+        "frames": 48,
+        "loop": true
+      },
+      "swim": {
+        "frames": 40,
+        "loop": true
+      }
+    },
+    "glb_bytes": 624520
+  }
+}

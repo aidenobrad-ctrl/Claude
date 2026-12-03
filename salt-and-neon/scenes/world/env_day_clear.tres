@@ -1,0 +1,27 @@
+[gd_resource type="Environment" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/textures/sky/kloofendal_48d_partly_cloudy_puresky_2k.hdr" id="1_p3mxj"]
+
+[sub_resource type="PanoramaSkyMaterial" id="PanoramaSkyMaterial_jgdyy"]
+panorama = ExtResource("1_p3mxj")
+
+[sub_resource type="Sky" id="Sky_mjde0"]
+sky_material = SubResource("PanoramaSkyMaterial_jgdyy")
+
+[resource]
+background_mode = 2
+sky = SubResource("Sky_mjde0")
+ambient_light_source = 3
+reflected_light_source = 2
+tonemap_mode = 4
+ssao_enabled = true
+ssao_intensity = 1.2
+glow_enabled = true
+glow_intensity = 0.7
+glow_bloom = 0.03
+glow_hdr_threshold = 1.2
+fog_enabled = true
+fog_light_color = Color(0.72, 0.82, 0.95, 1)
+fog_density = 0.0012
+fog_aerial_perspective = 0.5
+fog_sky_affect = 0.0

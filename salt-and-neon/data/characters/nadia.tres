@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="CharacterDefinition" format=3]
+
+[ext_resource type="Script" path="res://src/characters/character_definition.gd" id="1_def"]
+[ext_resource type="PackedScene" path="res://assets/characters/nadia.glb" id="2_model"]
+[ext_resource type="Resource" path="res://data/movement/nadia_movement.tres" id="3_move"]
+
+[resource]
+script = ExtResource("1_def")
+id = &"nadia"
+display_name = "Nadia Ferro"
+bio = "Boat mechanic from the Sable Keys turned getaway driver. Quick, wiry, never out of breath."
+model_scene = ExtResource("2_model")
+movement = ExtResource("3_move")
+height = 1.68
+capsule_radius = 0.28
+swim_visual_raise = 0.28

@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="CharacterDefinition" format=3]
+
+[ext_resource type="Script" path="res://src/characters/character_definition.gd" id="1_def"]
+[ext_resource type="PackedScene" path="res://assets/characters/cal.glb" id="2_model"]
+[ext_resource type="Resource" path="res://data/movement/cal_movement.tres" id="3_move"]
+
+[resource]
+script = ExtResource("1_def")
+id = &"cal"
+display_name = "Cal Okoye"
+bio = "Former club boxer and Port Lumen door man. Heavy hands, steady nerves, hates swimming."
+model_scene = ExtResource("2_model")
+movement = ExtResource("3_move")
+height = 1.87
+capsule_radius = 0.32
+swim_visual_raise = 0.32

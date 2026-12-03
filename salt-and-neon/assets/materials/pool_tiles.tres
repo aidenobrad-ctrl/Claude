@@ -1,0 +1,16 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/textures/ground/pool_tiles_Tiles107_color.jpg" id="1_wuujq"]
+[ext_resource type="Texture2D" path="res://assets/textures/ground/pool_tiles_Tiles107_normal.jpg" id="2_0atyp"]
+[ext_resource type="Texture2D" path="res://assets/textures/ground/pool_tiles_Tiles107_rough.jpg" id="3_4ibsx"]
+
+[resource]
+albedo_color = Color(0.75, 0.92, 1, 1)
+albedo_texture = ExtResource("1_wuujq")
+roughness_texture = ExtResource("3_4ibsx")
+normal_enabled = true
+normal_texture = ExtResource("2_0atyp")
+uv1_scale = Vector3(0.6666667, 0.6666667, 0.6666667)
+uv1_triplanar = true
+uv1_world_triplanar = true
+texture_filter = 5

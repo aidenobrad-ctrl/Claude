@@ -1,0 +1,14 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/camera/third_person_camera.gd" id="1_cam"]
+[ext_resource type="Resource" path="res://data/camera/on_foot.tres" id="2_profile"]
+
+[node name="ThirdPersonCamera" type="Node3D"]
+script = ExtResource("1_cam")
+profile = ExtResource("2_profile")
+
+[node name="Camera3D" type="Camera3D" parent="."]
+current = true
+fov = 70.0
+near = 0.08
+far = 1500.0

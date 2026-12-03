@@ -5,6 +5,12 @@ extends Node
 ##
 ## The profile JSON holds frame time stats (avg / p50 / p95 / p99 / max), CPU
 ## process & physics time, and render counters, so each phase can be compared.
+##
+## "wall_ms" is real time between frames, measured here; with --fixed-fps in
+## a headless run (no rendering) it is the CPU cost of one game frame.
+## Godot's TIME_PROCESS / TIME_PHYSICS_PROCESS monitors are the worst frame
+## of each real second, so they are only meaningful when frames are slower
+## than real time or close to it.
 
 var _frames := 0
 var _shot_path := ""
@@ -16,6 +22,7 @@ var _elapsed := 0.0
 var _samples: Array[Dictionary] = []
 var _done_shot := false
 var _done_profile := false
+var _last_usec := 0
 
 
 func _ready() -> void:
@@ -31,11 +38,15 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	_frames += 1
 	_elapsed += delta
+	var now := Time.get_ticks_usec()
+	var wall_ms := (now - _last_usec) / 1000.0 if _last_usec > 0 else 0.0
+	_last_usec = now
 	if not _done_shot and _frames >= _shot_delay:
 		_take_screenshot()
 	if not _done_profile and _elapsed > _warmup:
 		_samples.append({
 			"dt": delta,
+			"wall": wall_ms,
 			"process": Performance.get_monitor(Performance.TIME_PROCESS),
 			"physics": Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS),
 			"draw_calls": Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),
@@ -89,6 +100,8 @@ func _write_profile() -> void:
 		"frames": _samples.size(),
 		"seconds": _profile_seconds,
 		"frame_ms": _stats("dt", 1000.0),
+		"wall_ms": _stats("wall"),
+		"headless": DisplayServer.get_name() == "headless",
 		"cpu_process_ms": _stats("process", 1000.0),
 		"cpu_physics_ms": _stats("physics", 1000.0),
 		"draw_calls": _stats("draw_calls"),

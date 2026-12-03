@@ -59,3 +59,9 @@ Measured in headless tests: 0–100 km/h in about 3.4–3.8 s, and about 1.1 g o
 - CAM, ROAD, RACE and pause buttons sit under the minimap in portrait, or along the top in landscape.
 - Phones vibrate on impacts, landings and button presses, where the browser allows it.
 - Phones and low-core devices automatically get a lighter quality setting.
+
+---
+
+## Also in this repository: Salt & Neon
+
+[`salt-and-neon/`](salt-and-neon/) is a separate project: an original open-world crime game for Godot 4.7.2, set in the fictional coastal state of Palmera. It is being built in phases. See [salt-and-neon/README.md](salt-and-neon/README.md) for how to run it and what each phase covers.

@@ -59,3 +59,7 @@ Measured in headless tests: 0–100 km/h in about 3.4–3.8 s, and about 1.1 g o
 - CAM, ROAD, RACE and pause buttons sit under the minimap in portrait, or along the top in landscape.
 - Phones vibrate on impacts, landings and button presses, where the browser allows it.
 - Phones and low-core devices automatically get a lighter quality setting.
+
+## Also in this repository: Lanefall
+
+[`lanefall/`](lanefall/) is an offline 4-lane rhythm game for Android (Kotlin). It generates levels from your own audio files and has playlists, revives, and Spotify link matching. The installable APK and install steps are in [lanefall/README.md](lanefall/README.md).

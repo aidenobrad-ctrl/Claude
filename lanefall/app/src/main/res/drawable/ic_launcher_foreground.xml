@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Lanefall mark: three falling tiles in neon over four lanes. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#FF141834" android:strokeColor="#FF6CF3FF" android:strokeWidth="2"
+        android:pathData="M39,30h13a2.5,2.5 0 0 1 2.5,2.5v14a2.5,2.5 0 0 1 -2.5,2.5h-13a2.5,2.5 0 0 1 -2.5,-2.5v-14a2.5,2.5 0 0 1 2.5,-2.5z" />
+    <path android:fillColor="#FF141834" android:strokeColor="#FFFF5FD2" android:strokeWidth="2"
+        android:pathData="M57,48h13a2.5,2.5 0 0 1 2.5,2.5v24a2.5,2.5 0 0 1 -2.5,2.5h-13a2.5,2.5 0 0 1 -2.5,-2.5v-24a2.5,2.5 0 0 1 2.5,-2.5z" />
+    <path android:fillColor="#FF8C6CFF" android:pathData="M61.8,52h3.4v20h-3.4z" />
+    <path android:fillColor="#FF141834" android:strokeColor="#FFFFC15E" android:strokeWidth="2"
+        android:pathData="M39,58h13a2.5,2.5 0 0 1 2.5,2.5v14a2.5,2.5 0 0 1 -2.5,2.5h-13a2.5,2.5 0 0 1 -2.5,-2.5v-14a2.5,2.5 0 0 1 2.5,-2.5z" />
+    <path android:strokeColor="#FFFFC15E" android:strokeWidth="2.4" android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M43.5,63.5l3.5,4l-3.5,4" />
+    <path android:fillColor="#FF6CF3FF" android:pathData="M45.5,42.5m-2,0a2,2 0 1,0 4,0a2,2 0 1,0 -4,0" />
+</vector>

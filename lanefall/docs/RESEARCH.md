@@ -1,0 +1,80 @@
+# Research notes and test record
+
+## How Magic Tiles 3 plays (research summary)
+
+There's no official rules page: Amanotes only points players to the in-game FAQ. Everything below comes from fan guides and third-party listings, and some of them disagree. Where they conflict, it says so.
+
+### Tile types
+
+| Tile | How you play it | Confidence |
+|---|---|---|
+| Normal (short, black) tap tile | Tap once before it leaves the screen | All sources agree |
+| Long (hold) tile, often blue | Press and hold until the tile ends | All agree |
+| Double tiles | Two tiles side by side at the same moment; tap or hold both with two fingers | Several sources |
+| Slide tile | A chain of connected tiles; swipe across them in one gesture, following the arrow | One guide plus one listing |
+| "Colorless dot" or bonus marker | Mentioned once, never explained | Unverified; not implemented |
+
+### Speed
+
+- Tile speed follows the song's tempo.
+- After 3 stars the song loops in "Endless" mode and each round is faster. More rounds earn crowns (up to 3).
+- One mod-APK page claims 2× speed after 3 stars and 3× after crowns; a guide contradicts it.
+
+### Scoring
+
+- Taps are judged by how close to the line you hit: Perfect, then Great or Good (one site says "Cool").
+- One guide gives the windows as about ±50 ms, ±100 ms and ±150 ms. That's unverified.
+- Long tiles score while held.
+- Stars come from progress through the song (3 stars), then crowns from Endless rounds.
+
+### Fail rules
+
+- Tapping white or empty space ends the song.
+- Letting a tile pass the bottom ends the song.
+- Releasing a long tile early: one source says it breaks your combo, another says it costs nothing.
+
+### Revive
+
+- After a fail you can continue from just before the mistake.
+- The real game charges ads or gems for this (VIP gets free revives). Lanefall has no ads or purchases, and you set the revive limit.
+
+Sources: [wackysteps guide](https://wackysteps.com/magic-tiles-3/), [magictiles-org guide](https://magictiles-org.pages.dev/blog/how-do-you-play-magic-tiles-3), [magic-tiles-3.io how-to](https://magic-tiles-3.io/how-to-play-magic-tiles-3/), [magic-tiles-3.io tips](https://magic-tiles-3.io/magic-tiles-3-tips-and-tricks/), [Medium review](https://hamsiripanichgon.medium.com/piano-tiles-3-d5987f504927), [WOW88 guide](https://www.wow88.com.my/magic-tiles-3-online/), [GamesGames page](https://www.gamesgames.com/game/magic-tiles-3), [App Store listing](https://apps.apple.com/us/app/magic-tiles-3-piano-game/id1443446174), [Google Play listing](https://play.google.com/store/apps/details?id=com.youmusic.magictiles&hl=en_US).
+
+## Rules Lanefall uses
+
+| Rule | Lanefall |
+|---|---|
+| Tile types | Tap, long, double (including double-long), slide |
+| Judging | Perfect ≤ 50 ms early/late (3 points), Great ≤ 100 ms (2), Good up to 150 ms (1) |
+| Long tiles | 1 point per beat held plus a bonus for holding to the end. Releasing early costs points but doesn't fail |
+| Slide tiles | Missing the first segment fails. Missing a later segment only breaks the combo |
+| Fails | A tile passing the line more than 150 ms late; with Strict taps on, a tap on an empty lane. Taps within 120 ms of a hit in the same or an adjacent lane, or on a lane you're holding, are forgiven |
+| Stars and crowns | Stars at ⅓, ⅔ and the end of the song. With Endless rounds on, each further round is 12% faster and adds a crown, up to 3 |
+| Speed | Fall time per difficulty (Easy 2.05 s, Normal 1.65 s, Hard 1.32 s, Expert 1.06 s from top to line), times the Scroll speed setting |
+| Revive | Rewinds to 2 s before the mistake. A 3-2-1 countdown plays over the music leading up to that point, then the tiles move again. Limit: 0, 1, 2, 3, 5, 10 or unlimited |
+
+## Testing and known limitations
+
+### What was tested, and how
+
+| Stage | Test | Result |
+|---|---|---|
+| 1. Tiles | JVM tests of the rules engine: judging windows, holds, doubles, slides, empty-lane taps, revive, pause, endless rounds | Pass |
+| 1. Tiles | All three built-in songs on every difficulty, played perfectly through the engine by a simulated player | Pass, no false misses |
+| 1. Tiles | On an Android emulator (release build): start tile, falling tiles, a missed tile, the "Missed!" panel, Revive with the 3-2-1 countdown, End run, results screen | Works |
+| 2. Import | JVM tests of the analyser on click tracks at 90, 120 and 145 BPM, and on the built-in songs | Tempo within 0.15 BPM; onsets within 1 ms; 91 of 91 melody notes found |
+| 2. Import | On the emulator (`ImportFormatsTest`): the same 20 s beat as WAV (22 kHz mono), MP3, OGG Vorbis, M4A AAC and FLAC (48 kHz, 24-bit), imported through the app's real import code | See the main report |
+| 3. Playlists | JVM tests: create, rename, reorder, add (no duplicates), remove, shuffle, delete, and scores keyed per difficulty | Pass |
+| 4. Spotify | JVM tests that parse saved Spotify embed pages (track, album, playlist) plus fuzzy-matching tests | Pass |
+| 4. Spotify | Live test against open.spotify.com (`SpotifyLiveTest`): a track, a 14-track album and a 50-track playlist | Pass: titles, artists and lengths all read |
+
+### Not verified, or limited
+
+- **Frame rate and latency.** The only test device was a software-emulated Android phone with no GPU or hardware acceleration, so it couldn't show whether the game reaches 60+ fps or how low the touch-to-sound latency is on real hardware. The game is built for both: a dedicated render thread synced to vsync, no allocations per frame, hardware touch timestamps and the audio hardware clock. It still needs to be checked on a real phone. If taps feel early or late, use **Settings → Calibrate by tapping**.
+- **Hit timing on the emulator.** The emulator can't inject taps at musical timing, so actual hits were tested in the JVM engine tests, not on a phone screen.
+- **Spotify playlists over 100 songs.** The public embed page that Lanefall reads lists at most 100 tracks, so longer playlists import only their first 100. Private playlists can't be read.
+- **`spotify.link` short links.** These are supported in the code but weren't tested against the live service. If one fails, open it in a browser and copy the full `open.spotify.com` link instead.
+- **"Find on my phone" and the file picker.** On the test emulator, shared storage wouldn't mount (its media service timed out under software emulation), so these two features were only tested through code, not on a device.
+- **First launch.** Creating the built-in songs takes about 5 s of CPU on a desktop and an estimated 10–30 s on a phone. Under the software emulator it took over 20 minutes.
+- **Generated levels.** They follow the beat and the loudest pitch. Songs with no clear beat (ambient music, free-tempo classical) produce weaker levels. **Rebuild levels** reruns the analysis but gives the same result unless the generator changes.
+- **Signing key.** The release APK is signed with a key that isn't stored in this repository. A future build signed with a different key can't install over this one: uninstall first, which deletes saved scores and imported songs.

@@ -14,7 +14,7 @@ An offline 4-lane falling-tile rhythm game for Android, written in Kotlin. Lanef
 
 The ready-made APK is [`release/Lanefall-1.0.0.apk`](release/Lanefall-1.0.0.apk). It needs Android 8.0 or newer and is about 1.4 MB.
 
-1. On your phone, open this repository on GitHub, tap `lanefall/release/Lanefall-1.0.0.apk`, then tap **Download** (or "View raw").
+1. On your phone, open this download link: <https://github.com/aidenobrad-ctrl/Claude/raw/ccr-f62fe833-hfvq9c/lanefall/release/Lanefall-1.0.0.apk>. Or browse to `lanefall/release/Lanefall-1.0.0.apk` on GitHub and tap **Download raw file**.
 2. Open the downloaded file from the notification or from the **Files / Downloads** app.
 3. If Android asks, allow your browser or Files app to **Install unknown apps**, then go back and tap **Install**.
 4. Open **Lanefall**. The first launch spends a few seconds (10–30 s on most phones) creating the three built-in songs.
@@ -84,7 +84,7 @@ You need JDK 17 or newer and the Android SDK (platform 36, build-tools 36). Then
 ```sh
 cd lanefall
 ./gradlew assembleRelease   # app/build/outputs/apk/release/app-release.apk
-./gradlew testDebugUnitTest # 25 JVM tests: rules engine, level generator, playlists, Spotify parsing
+./gradlew testDebugUnitTest # 26 offline JVM tests: rules engine, level generator, playlists, Spotify parsing
 ./gradlew connectedDebugAndroidTest  # on a phone/emulator: imports WAV/MP3/OGG/M4A/FLAC end to end
 LANEFALL_LIVE=1 ./gradlew testDebugUnitTest --tests '*SpotifyLiveTest'  # real Spotify pages
 ```

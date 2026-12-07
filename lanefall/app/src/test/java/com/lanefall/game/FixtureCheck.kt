@@ -21,6 +21,7 @@ class FixtureCheck {
         val set = ChartBuilder.buildAll(a.events, BeatGrid(a.beats, 60.0 / a.bpm, a.downbeatPhase), a.bpm, pcm.size / 22050.0, a::energyAt, 1L)
         println("FIXTURE bpm=${a.bpm} counts=${set.charts.mapValues { it.value.notes.size }}")
         assertEquals(120.0, a.bpm, 2.0)
+        assertEquals(8.0, pcm.size / 22050.0, 0.01)
         assertTrue(set.charts.values.all { it.notes.size >= 8 })
     }
 }

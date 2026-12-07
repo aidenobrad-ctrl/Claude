@@ -12,11 +12,14 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
+import kotlin.math.sqrt
 
 /**
- * Runs on a phone or emulator. Imports the same 20-second beat (120 BPM kick
- * plus a melody) saved as WAV, MP3, OGG, M4A and FLAC through the app's real
- * import path, and checks decoding, seeking, tempo and level generation.
+ * Runs on a phone or emulator. The same 8-second beat (120 BPM kick plus a
+ * melody) is saved as WAV (22 kHz mono), MP3, OGG Vorbis, M4A AAC and FLAC
+ * (48 kHz, 24-bit). Each must decode fully and from a seek point with
+ * Android's decoders; one goes through the whole import (copy, analyse,
+ * build and save four levels).
  */
 @RunWith(AndroidJUnit4::class)
 class ImportFormatsTest {
@@ -29,11 +32,11 @@ class ImportFormatsTest {
         return out
     }
 
-    private fun check(name: String) {
+    private fun decodes(name: String) {
         val file = fixture(name)
 
         // Streaming playback path, starting part-way in (used after a revive).
-        DecoderStream(file.path, 12.0).use { s ->
+        DecoderStream(file.path, 4.0).use { s ->
             val buf = ShortArray(8192)
             var frames = 0L
             while (true) {
@@ -42,28 +45,41 @@ class ImportFormatsTest {
                 frames += n / 2
             }
             val sec = frames.toDouble() / s.sampleRate
-            println("LANEFALL $name stream from 12 s: ${"%.2f".format(sec)} s at ${s.sampleRate} Hz")
-            assertEquals("$name: audio left after seeking to 12 s", 8.0, sec, 0.15)
+            println("LANEFALL $name stream from 4 s: ${"%.3f".format(sec)} s at ${s.sampleRate} Hz")
+            assertEquals("$name: audio left after seeking to 4 s", 4.0, sec, 0.1)
         }
 
-        // Full import: copy, decode, analyse, build four levels, save.
-        val song = runBlocking { app.repo.importAudio(Uri.fromFile(file)) }
-        assertNotNull("$name: import failed (${app.repo.imports.value.lastOrNull()?.error})", song)
-        song!!
-        val charts = app.repo.loadCharts(song.id)
-        assertNotNull("$name: no saved levels", charts)
-        val counts = Difficulty.entries.associateWith { d -> charts!!.charts[d]?.notes?.size ?: 0 }
-        println("LANEFALL $name: ${"%.2f".format(song.duration)} s, ${"%.1f".format(song.bpm)} BPM, notes $counts")
-        assertEquals("$name: duration", 20.0, song.duration, 0.1)
-        assertEquals("$name: tempo", 120.0, song.bpm, 2.0)
-        for (d in Difficulty.entries) assertTrue("$name: $d level is empty", counts.getValue(d) >= 8)
-        assertTrue("$name: Expert should be denser than Easy", counts.getValue(Difficulty.EXPERT) > counts.getValue(Difficulty.EASY))
-        runBlocking { app.repo.deleteSong(song.id) }
+        // Whole-file decode to the analyser's 22 kHz mono.
+        val (mono, seconds) = DecoderStream.decodeForAnalysis(file.path) {}
+        var sum = 0.0
+        for (v in mono) sum += v.toDouble() * v
+        val rms = sqrt(sum / mono.size) / 32768.0
+        println("LANEFALL $name full decode: ${"%.3f".format(seconds)} s, ${mono.size} samples, rms ${"%.3f".format(rms)}")
+        assertEquals("$name: duration", 8.0, seconds, 0.06)
+        assertEquals("$name: analysis samples", 8.0 * 22050, mono.size.toDouble(), 22050 * 0.06)
+        assertTrue("$name: decoded audio is silent", rms > 0.05)
     }
 
-    @Test fun wav() = check("beat.wav")
-    @Test fun mp3() = check("beat.mp3")
-    @Test fun ogg() = check("beat.ogg")
-    @Test fun m4a() = check("beat.m4a")
-    @Test fun flac() = check("beat.flac")
+    @Test fun wavDecodes() = decodes("beat.wav")
+    @Test fun mp3Decodes() = decodes("beat.mp3")
+    @Test fun oggDecodes() = decodes("beat.ogg")
+    @Test fun m4aDecodes() = decodes("beat.m4a")
+    @Test fun flacDecodes() = decodes("beat.flac")
+
+    @Test fun importBuildsLevels() {
+        val file = fixture("beat.ogg")
+        val song = runBlocking { app.repo.importAudio(Uri.fromFile(file)) }
+        assertNotNull("import failed (${app.repo.imports.value.lastOrNull()?.error})", song)
+        song!!
+        val charts = app.repo.loadCharts(song.id)
+        assertNotNull("no saved levels", charts)
+        val counts = Difficulty.entries.associateWith { d -> charts!!.charts[d]?.notes?.size ?: 0 }
+        println("LANEFALL import beat.ogg: ${"%.2f".format(song.duration)} s, ${"%.2f".format(song.bpm)} BPM, notes $counts")
+        assertEquals("duration", 8.0, song.duration, 0.06)
+        assertEquals("tempo", 120.0, song.bpm, 2.0)
+        for (d in Difficulty.entries) assertTrue("$d level is empty", counts.getValue(d) >= 8)
+        assertTrue("Expert should be denser than Easy", counts.getValue(Difficulty.EXPERT) > counts.getValue(Difficulty.EASY))
+        assertTrue("library entry missing", app.repo.library.value.songs.any { it.id == song.id })
+        runBlocking { app.repo.deleteSong(song.id) }
+    }
 }

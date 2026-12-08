@@ -12,26 +12,28 @@ An offline 4-lane falling-tile rhythm game for Android, written in Kotlin. Lanef
 
 ## Install on your phone
 
-The ready-made APK is [`release/Lanefall-1.0.0.apk`](release/Lanefall-1.0.0.apk). It needs Android 8.0 or newer and is about 1.4 MB.
+The ready-made APK is [`release/Lanefall-1.0.1.apk`](release/Lanefall-1.0.1.apk). It needs Android 8.0 or newer and is about 1.4 MB.
 
-1. On your phone, open this download link: <https://github.com/aidenobrad-ctrl/Claude/raw/ccr-f62fe833-hfvq9c/lanefall/release/Lanefall-1.0.0.apk>. Or browse to `lanefall/release/Lanefall-1.0.0.apk` on GitHub and tap **Download raw file**.
+1. On your phone, open this download link: <https://github.com/aidenobrad-ctrl/Claude/raw/ccr-f62fe833-hfvq9c/lanefall/release/Lanefall-1.0.1.apk>. Or browse to `lanefall/release/Lanefall-1.0.1.apk` on GitHub and tap **Download raw file**.
 2. Open the downloaded file from the notification or from the **Files / Downloads** app.
 3. If Android asks, allow your browser or Files app to **Install unknown apps**, then go back and tap **Install**.
 4. Open **Lanefall**. The first launch spends a few seconds (10–30 s on most phones) creating the three built-in songs.
 
 Play Protect may warn that it doesn't recognise the developer. That's because the app isn't from the Play Store. Choose **Install anyway** if you're happy to proceed.
 
-From a computer with USB debugging turned on: `adb install release/Lanefall-1.0.0.apk`.
+Already have 1.0.0? Install 1.0.1 the same way, over the top: your songs, scores and playlists are kept. 1.0.0 couldn't play any song on some phones ("Invalid audio buffer size"); 1.0.1 fixes that.
+
+From a computer with USB debugging turned on: `adb install release/Lanefall-1.0.1.apk`.
 
 ## How to play
 
 1. On **Songs**, pick a difficulty at the top and tap a song's ▶ button. Or tap the song itself to open its card, which shows your best score and stars for each difficulty, then tap **Play**.
-2. Tap the glowing **START** tile to begin.
+2. Tap the blue **START** tile to begin.
 3. Hit each tile as its bottom edge reaches the line near the bottom of the screen:
-   - **Tap tile** (dark): tap it once.
-   - **Long tile** (cyan, with a stem): press and keep holding until its tail passes the line. You score for each beat held, plus a bonus for holding to the end. Letting go early costs points but doesn't end the run.
-   - **Double tiles** (violet, two side by side): hit both together with two fingers.
-   - **Slide tile** (pink chain with arrows): touch the first segment, then slide your finger across the chain without lifting.
+   - **Tap tile** (black): tap it once. Tapped tiles turn pale and keep falling.
+   - **Long tile** (tall black tile with a blue line and a ring): press the ring and keep holding until its tail passes the line. You score for each beat held, plus a bonus for holding to the end. Letting go early costs points but doesn't end the run.
+   - **Double tiles** (two black tiles side by side): hit both together with two fingers.
+   - **Slide tile** (black tiles with white arrows, joined by a pale trail): touch the first one, then slide your finger across the chain without lifting.
 4. Timing is judged against the line: **Perfect** within 50 ms (3 points), **Great** within 100 ms (2 points), **Good** up to 150 ms (1 point).
 5. The run ends if a tile passes the line, or (with **Strict taps** on) if you tap an empty lane. Taps right next to a tile you just hit are forgiven. Missing a later segment of a slide only breaks your combo.
 6. Stars come at ⅓, ⅔ and the end of the song. With **Endless rounds** on, the song then loops 12% faster each round, and each round adds a crown (up to 3).

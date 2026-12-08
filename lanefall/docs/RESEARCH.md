@@ -68,6 +68,12 @@ Sources: [wackysteps guide](https://wackysteps.com/magic-tiles-3/), [magictiles-
 | 4. Spotify | JVM tests that parse saved Spotify embed pages (track, album, playlist) plus fuzzy-matching tests | Pass |
 | 4. Spotify | Live test against open.spotify.com (`SpotifyLiveTest`): a track, a 14-track album and a 50-track playlist | Pass: titles, artists and lengths all read |
 
+### Fixed in 1.0.1: "Invalid audio buffer size"
+
+Version 1.0.0 couldn't play any song, built-in ones included, on many phones. It asked Android for an audio buffer of an eighth of a second, which at 44.1 kHz is 22,050 bytes. Audio is sent in 4-byte frames (16-bit stereo), and 22,050 isn't a whole number of frames, so Android refused the request with "Invalid audio buffer size." The emulator used for testing reports a large minimum buffer, so it never asked for that size and the bug didn't show.
+
+1.0.1 rounds the buffer up to whole frames. If a phone still refuses, it retries at the phone's own minimum size, and only then shows an error that names the sample rate. Tests: `AudioBufferTest` (JVM) checks the size for every common sample rate and device minimum. `AudioBufferDeviceTest` (on a device) checks that Android refuses the old size with exactly that message and accepts the new sizes.
+
 ### Not verified, or limited
 
 - **Frame rate and latency.** The only test device was a software-emulated Android phone with no GPU or hardware acceleration, so it couldn't show whether the game reaches 60+ fps or how low the touch-to-sound latency is on real hardware. The game is built for both: a dedicated render thread synced to vsync, no allocations per frame, hardware touch timestamps and the audio hardware clock. It still needs to be checked on a real phone. If taps feel early or late, use **Settings → Calibrate by tapping**.

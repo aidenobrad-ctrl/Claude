@@ -87,7 +87,9 @@ class BoardSnapshotTest {
             pressed.fill(false)
             for (l in held.values) pressed[l] = true
             e.update(t)
-            frame(t)
+            // Drawing is the slow part on a software emulator: only draw the
+            // half second before each snapshot (enough for effects to settle).
+            if (pending.isNotEmpty() && t >= pending[0] - 0.5) frame(t)
             if (pending.isNotEmpty() && t >= pending[0]) {
                 save(bmp, "$tag-${"%.0f".format(pending[0] * 10)}")
                 pending.removeAt(0)
@@ -96,7 +98,7 @@ class BoardSnapshotTest {
         }
         if (failAt != null) {
             assertEquals(EngineState.FAILED, e.state)
-            repeat(40) { frame(t); t += 1.0 / 60 }
+            repeat(30) { frame(t); t += 1.0 / 60 }
             save(bmp, "$tag-missed")
         }
     }
@@ -104,7 +106,7 @@ class BoardSnapshotTest {
     @Test
     fun drawBoards() {
         val glass = BuiltinSongs.songs[0]
-        run(glass, Difficulty.EXPERT, listOf(12.0, 24.0), failAt = 30.0)
-        run(glass, Difficulty.NORMAL, listOf(12.0, 24.0), failAt = null)
+        run(glass, Difficulty.EXPERT, listOf(12.0, 21.0), failAt = 24.0)
+        run(glass, Difficulty.NORMAL, listOf(12.0, 21.0), failAt = 24.0)
     }
 }

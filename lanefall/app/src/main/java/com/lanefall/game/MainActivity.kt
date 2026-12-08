@@ -7,7 +7,9 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Settings
@@ -27,6 +29,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
@@ -52,7 +55,11 @@ class MainActivity : ComponentActivity() {
         val repo = (application as LanefallApp).repo
         lifecycleScope.launch { repo.ensureBuiltins() }
         readShare(intent)
-        setContent { LanefallTheme { AppRoot(repo, sharedText) } }
+        setContent {
+            LanefallTheme {
+                Box(Modifier.fillMaxSize().background(Palette.backdrop)) { AppRoot(repo, sharedText) }
+            }
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -107,9 +114,9 @@ fun AppRoot(repo: Repository, shared: MutableState<String?>) {
     }
 
     Scaffold(
-        containerColor = Palette.night,
+        containerColor = Color.Transparent,
         bottomBar = {
-            NavigationBar(containerColor = Palette.panel) {
+            NavigationBar(containerColor = Palette.bar) {
                 for (t in Tab.entries) {
                     val icon: ImageVector = when (t) {
                         Tab.SONGS -> LfIcons.Note

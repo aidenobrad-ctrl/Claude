@@ -12,6 +12,19 @@ import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 
+/** Bytes in one 16-bit stereo frame. */
+private const val FRAME_BYTES = 4
+
+/**
+ * AudioTrack buffer size for 16-bit stereo: twice the device minimum, at
+ * least 1/8 s, rounded up to whole frames. AudioTrack rejects any size that
+ * isn't a multiple of the frame size ("Invalid audio buffer size").
+ */
+fun trackBufferBytes(minBuf: Int, sampleRate: Int): Int {
+    val want = max(if (minBuf > 0) minBuf * 2 else 0, sampleRate * FRAME_BYTES / 8)
+    return max(FRAME_BYTES, (want + FRAME_BYTES - 1) / FRAME_BYTES * FRAME_BYTES)
+}
+
 /**
  * Plays a song through an AudioTrack and exposes a smooth song clock that
  * follows what the speaker is actually playing (via AudioTrack timestamps).
@@ -107,27 +120,18 @@ class AudioPlayer(private val open: (startSec: Double) -> PcmReader) {
         val sr = reader.sampleRate
         val minBuf = AudioTrack.getMinBufferSize(sr, AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.ENCODING_PCM_16BIT)
         val t = try {
-            AudioTrack.Builder()
-                .setAudioAttributes(
-                    AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_GAME)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-                        .build(),
-                )
-                .setAudioFormat(
-                    AudioFormat.Builder()
-                        .setSampleRate(sr)
-                        .setChannelMask(AudioFormat.CHANNEL_OUT_STEREO)
-                        .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-                        .build(),
-                )
-                .setBufferSizeInBytes(max(minBuf * 2, sr * 4 / 8))
-                .setTransferMode(AudioTrack.MODE_STREAM)
-                .build()
+            buildTrack(sr, trackBufferBytes(minBuf, sr))
         } catch (e: Exception) {
-            reader.close()
-            lastError = e.message
-            return
+            // Some devices refuse large buffers: fall back to the device's own minimum.
+            Log.w("Lanefall", "AudioTrack with ${trackBufferBytes(minBuf, sr)} bytes failed; retrying", e)
+            try {
+                buildTrack(sr, trackBufferBytes(minBuf / 2, 0))
+            } catch (e2: Exception) {
+                Log.e("Lanefall", "AudioTrack", e2)
+                reader.close()
+                lastError = "This phone could not open an audio stream at $sr Hz (${e2.message ?: e2.javaClass.simpleName})"
+                return
+            }
         }
         val silenceFrames = if (songTime < 0) (-songTime * sr).toLong() else 0L
         val f = Feeder(t, reader, silenceFrames)
@@ -156,6 +160,25 @@ class AudioPlayer(private val open: (startSec: Double) -> PcmReader) {
         }
         f.start()
     }
+
+    private fun buildTrack(sr: Int, bytes: Int): AudioTrack =
+        AudioTrack.Builder()
+            .setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_GAME)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                    .build(),
+            )
+            .setAudioFormat(
+                AudioFormat.Builder()
+                    .setSampleRate(sr)
+                    .setChannelMask(AudioFormat.CHANNEL_OUT_STEREO)
+                    .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                    .build(),
+            )
+            .setBufferSizeInBytes(bytes)
+            .setTransferMode(AudioTrack.MODE_STREAM)
+            .build()
 
     fun release() {
         stop()

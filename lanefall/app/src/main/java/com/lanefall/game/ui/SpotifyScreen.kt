@@ -206,7 +206,7 @@ fun SpotifyScreen(repo: Repository, lib: Library, shared: MutableState<String?>)
             itemsIndexed(l.tracks) { i, t ->
                 val m = matches.getOrNull(i)
                 Row(
-                    Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(12.dp)).background(Palette.panel)
+                    Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(12.dp)).background(Palette.card)
                         .clickable(enabled = pool != null) { editing = i }.padding(10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {

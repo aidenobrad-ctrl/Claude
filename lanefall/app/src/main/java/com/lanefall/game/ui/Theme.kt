@@ -3,6 +3,7 @@ package com.lanefall.game.ui
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 
 object Palette {
@@ -15,7 +16,12 @@ object Palette {
     val amber = Color(0xFFFFC15E)
     val red = Color(0xFFFF4060)
     val text = Color(0xFFE9ECFF)
-    val dim = Color(0xFF9AA3D6)
+    val dim = Color(0xFFB4BBE8)
+    /** Glassy cards on the gradient backdrop. */
+    val card = Color(0x24FFFFFF)
+    val bar = Color(0xEB14163F)
+    /** The menus' backdrop: indigo into violet into plum. */
+    val backdrop = Brush.verticalGradient(listOf(Color(0xFF1B1E5C), Color(0xFF3A2A84), Color(0xFF6B3388)))
 }
 
 private val scheme = darkColorScheme(

@@ -90,7 +90,7 @@ fun PlaylistsScreen(repo: Repository, lib: Library, settings: Settings, onOpen: 
                 var menu by remember { mutableStateOf(false) }
                 Row(
                     Modifier.fillMaxWidth().padding(vertical = 4.dp).clip(RoundedCornerShape(16.dp))
-                        .background(Palette.panel).clickable { onOpen(p.id) }
+                        .background(Palette.card).clickable { onOpen(p.id) }
                         .padding(start = 14.dp, top = 8.dp, bottom = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -154,7 +154,7 @@ fun PlaylistDetailScreen(repo: Repository, lib: Library, settings: Settings, id:
     var menu by remember { mutableStateOf(false) }
 
     Scaffold(
-        containerColor = Palette.night,
+        containerColor = Color.Transparent,
         topBar = {
             TopAppBar(
                 title = { Text(p.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
@@ -169,7 +169,7 @@ fun PlaylistDetailScreen(repo: Repository, lib: Library, settings: Settings, id:
                         }
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Palette.night),
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
             )
         },
     ) { pad ->
@@ -193,7 +193,7 @@ fun PlaylistDetailScreen(repo: Repository, lib: Library, settings: Settings, id:
                 val song = lib.song(sid)
                 Row(
                     Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(14.dp))
-                        .background(Palette.panel).clickable {
+                        .background(Palette.card).clickable {
                             startGame(ctx, LibraryOps.playOrder(lib, p.id, false), i, settings.lastDifficulty, p.name)
                         }.padding(start = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,

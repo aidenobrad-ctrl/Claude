@@ -141,7 +141,7 @@ fun SettingsScreen(repo: Repository, s: Settings, onCalibrate: () -> Unit) {
 @Composable
 private fun Card(content: @Composable () -> Unit) {
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Palette.panel).padding(14.dp),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Palette.card).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) { content() }
 }
@@ -186,12 +186,12 @@ fun CalibrationScreen(repo: Repository, onDone: () -> Unit) {
     }
 
     Scaffold(
-        containerColor = Palette.night,
+        containerColor = Color.Transparent,
         topBar = {
             TopAppBar(
                 title = { Text("Calibrate timing") },
                 navigationIcon = { IconButton(onClick = onDone) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Palette.night),
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
             )
         },
     ) { pad ->

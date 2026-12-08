@@ -10,6 +10,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,6 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
@@ -99,7 +101,7 @@ fun SongsScreen(repo: Repository, lib: Library, settings: Settings) {
                     for (job in imports) {
                         Column(
                             Modifier.fillMaxWidth().padding(vertical = 3.dp)
-                                .clip(RoundedCornerShape(12.dp)).background(Palette.panel).padding(10.dp),
+                                .clip(RoundedCornerShape(12.dp)).background(Palette.card).padding(10.dp),
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(job.name, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 14.sp)
@@ -163,7 +165,7 @@ private fun SongRow(song: Song, best: com.lanefall.game.data.BestScore?, onClick
             .fillMaxWidth()
             .padding(vertical = 4.dp)
             .clip(RoundedCornerShape(16.dp))
-            .background(Palette.panel)
+            .background(Palette.card)
             .clickable(onClick = onClick)
             .padding(start = 14.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -181,7 +183,11 @@ private fun SongRow(song: Song, best: com.lanefall.game.data.BestScore?, onClick
             Text(stars(best?.stars ?: 0, best?.crowns ?: 0), color = Palette.amber, fontSize = 13.sp)
             if (best != null && best.score > 0) Text("Best ${best.score}", color = Palette.dim, fontSize = 11.sp)
         }
-        IconButton(onClick = onPlay) { Icon(Icons.Default.PlayArrow, "Play", tint = Palette.cyan) }
+        Box(
+            Modifier.padding(start = 10.dp, end = 6.dp).size(44.dp).clip(CircleShape)
+                .background(Palette.cyan).clickable(onClick = onPlay),
+            contentAlignment = Alignment.Center,
+        ) { Icon(Icons.Default.PlayArrow, "Play", tint = Color(0xFF1B1E5C)) }
     }
 }
 

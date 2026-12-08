@@ -4,6 +4,7 @@ import android.media.AudioFormat
 import android.media.MediaCodec
 import android.media.MediaExtractor
 import android.media.MediaFormat
+import android.util.Log
 import com.lanefall.game.gen.MonoResampler
 import java.io.Closeable
 import java.io.IOException
@@ -25,7 +26,9 @@ interface PcmReader : Closeable {
  */
 class DecoderStream(path: String, startSec: Double = 0.0) : PcmReader {
     private val extractor = MediaExtractor()
-    private val codec: MediaCodec
+    private var codec: MediaCodec
+    private val mime: String
+    private val trackFormat: MediaFormat
     private val info = MediaCodec.BufferInfo()
     private var inputDone = false
     private var outputDone = false
@@ -35,7 +38,10 @@ class DecoderStream(path: String, startSec: Double = 0.0) : PcmReader {
         private set
     /** Length of the track in seconds, if the file says. */
     val durationSec: Double
-    private val skipUntilUs: Long
+    private var skipUntilUs: Long
+    /** End time of the audio decoded so far; a restarted codec resumes here. */
+    private var decodedUntilUs: Long
+    private var restarts = 0
     private var pending = ShortArray(0)
     private var pendingPos = 0
     private var pendingLen = 0
@@ -54,7 +60,8 @@ class DecoderStream(path: String, startSec: Double = 0.0) : PcmReader {
             throw IOException("No audio track found")
         }
         extractor.selectTrack(track)
-        val mime = format.getString(MediaFormat.KEY_MIME)!!
+        mime = format.getString(MediaFormat.KEY_MIME)!!
+        trackFormat = format
         sampleRate = format.getInteger(MediaFormat.KEY_SAMPLE_RATE)
         srcChannels = format.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
         durationSec = if (format.containsKey(MediaFormat.KEY_DURATION)) format.getLong(MediaFormat.KEY_DURATION) / 1e6 else 0.0
@@ -67,6 +74,7 @@ class DecoderStream(path: String, startSec: Double = 0.0) : PcmReader {
         val startUs = (startSec * 1e6).toLong()
         if (startUs > 0) extractor.seekTo(startUs, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
         skipUntilUs = max(0L, startUs)
+        decodedUntilUs = skipUntilUs
         // Decode until the real output format is known (some codecs change it).
         prime()
     }
@@ -75,8 +83,33 @@ class DecoderStream(path: String, startSec: Double = 0.0) : PcmReader {
         while (pendingLen == 0 && !outputDone) step()
     }
 
-    /** Runs one round of feeding input and draining output. */
+    /**
+     * Runs one round of feeding input and draining output. If the codec fails
+     * (some decoders do so now and then, especially when the phone is busy), it
+     * is recreated and decoding resumes where it stopped.
+     */
     private fun step() {
+        try {
+            stepOnce()
+        } catch (e: IllegalStateException) { // includes MediaCodec.CodecException
+            if (restarts >= MAX_RESTARTS) throw IOException("Android's audio decoder failed on this file", e)
+            restarts++
+            Log.w(TAG, "decoder failed at ${decodedUntilUs / 1e6} s; restarting ($restarts/$MAX_RESTARTS)", e)
+            try { codec.stop() } catch (_: Exception) {}
+            try { codec.release() } catch (_: Exception) {}
+            codec = try {
+                MediaCodec.createDecoderByType(mime).also { it.configure(trackFormat, null, null, 0); it.start() }
+            } catch (e2: Exception) {
+                throw IOException("Android's audio decoder failed on this file", e2)
+            }
+            extractor.seekTo(decodedUntilUs, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
+            skipUntilUs = decodedUntilUs
+            inputDone = false
+            outputDone = false
+        }
+    }
+
+    private fun stepOnce() {
         if (!inputDone) {
             val inIdx = codec.dequeueInputBuffer(5000)
             if (inIdx >= 0) {
@@ -123,7 +156,8 @@ class DecoderStream(path: String, startSec: Double = 0.0) : PcmReader {
         buf.order(ByteOrder.nativeOrder())
         val bps = bytesPerSample()
         val ch = max(1, srcChannels)
-        var frames = buf.remaining() / (bps * ch)
+        val frames = buf.remaining() / (bps * ch)
+        if (frames > 0) decodedUntilUs = max(decodedUntilUs, ptsUs + frames * 1_000_000L / sampleRate)
         var skipFrames = 0
         if (ptsUs < skipUntilUs) {
             skipFrames = ((skipUntilUs - ptsUs) * sampleRate / 1_000_000L).toInt()
@@ -186,6 +220,9 @@ class DecoderStream(path: String, startSec: Double = 0.0) : PcmReader {
     }
 
     companion object {
+        private const val TAG = "Lanefall"
+        private const val MAX_RESTARTS = 3
+
         /** Longest song the analyser accepts. */
         const val MAX_ANALYSIS_SECONDS = 12 * 60
 

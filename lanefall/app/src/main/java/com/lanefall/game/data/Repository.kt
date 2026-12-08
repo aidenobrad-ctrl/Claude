@@ -286,7 +286,7 @@ class Repository(private val ctx: Context) {
                     File(chartsDir, "$id.json").delete()
                     val msg = when (e) {
                         is OutOfMemoryError -> "Not enough memory to analyse this song"
-                        else -> e.message ?: "Could not read this file"
+                        else -> e.message?.takeIf { it.isNotBlank() } ?: "Could not read this file"
                     }
                     updateJob(jobId) { ImportJob(it.id, it.name, 0f, "Failed", error = msg, done = true) }
                     null

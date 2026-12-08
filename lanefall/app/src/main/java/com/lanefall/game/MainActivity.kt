@@ -118,6 +118,7 @@ fun AppRoot(repo: Repository, shared: MutableState<String?>) {
 
     Scaffold(
         containerColor = Color.Transparent,
+        contentColor = Palette.text,
         bottomBar = {
             NavigationBar(containerColor = Palette.bar) {
                 for (t in Tab.entries) {

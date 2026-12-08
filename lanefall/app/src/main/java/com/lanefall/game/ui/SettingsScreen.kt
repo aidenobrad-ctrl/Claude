@@ -187,6 +187,7 @@ fun CalibrationScreen(repo: Repository, onDone: () -> Unit) {
 
     Scaffold(
         containerColor = Color.Transparent,
+        contentColor = Palette.text,
         topBar = {
             TopAppBar(
                 title = { Text("Calibrate timing") },

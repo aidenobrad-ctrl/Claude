@@ -1,8 +1,10 @@
 package com.lanefall.game.ui
 
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 
@@ -45,5 +47,8 @@ private val scheme = darkColorScheme(
 
 @Composable
 fun LanefallTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = scheme, content = content)
+    MaterialTheme(colorScheme = scheme) {
+        // Light text by default, including over see-through containers.
+        CompositionLocalProvider(LocalContentColor provides Palette.text, content = content)
+    }
 }

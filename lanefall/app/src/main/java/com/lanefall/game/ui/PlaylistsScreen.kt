@@ -155,6 +155,7 @@ fun PlaylistDetailScreen(repo: Repository, lib: Library, settings: Settings, id:
 
     Scaffold(
         containerColor = Color.Transparent,
+        contentColor = Palette.text,
         topBar = {
             TopAppBar(
                 title = { Text(p.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },

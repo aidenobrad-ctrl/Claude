@@ -12,18 +12,18 @@ An offline 4-lane falling-tile rhythm game for Android, written in Kotlin. Lanef
 
 ## Install on your phone
 
-The ready-made APK is [`release/Lanefall-1.0.2.apk`](release/Lanefall-1.0.2.apk). It needs Android 8.0 or newer and is about 1.4 MB.
+The ready-made APK is [`release/Lanefall-1.0.3.apk`](release/Lanefall-1.0.3.apk). It needs Android 8.0 or newer and is about 1.4 MB.
 
-1. On your phone, open this download link: <https://github.com/aidenobrad-ctrl/Claude/raw/ccr-f62fe833-hfvq9c/lanefall/release/Lanefall-1.0.2.apk>. Or browse to `lanefall/release/Lanefall-1.0.2.apk` on GitHub and tap **Download raw file**.
+1. On your phone, open this download link: <https://github.com/aidenobrad-ctrl/Claude/raw/ccr-f62fe833-hfvq9c/lanefall/release/Lanefall-1.0.3.apk>. Or browse to `lanefall/release/Lanefall-1.0.3.apk` on GitHub and tap **Download raw file**.
 2. Open the downloaded file from the notification or from the **Files / Downloads** app.
 3. If Android asks, allow your browser or Files app to **Install unknown apps**, then go back and tap **Install**.
 4. Open **Lanefall**. The first launch spends a few seconds (10–30 s on most phones) creating the three built-in songs.
 
 Play Protect may warn that it doesn't recognise the developer. That's because the app isn't from the Play Store. Choose **Install anyway** if you're happy to proceed.
 
-Already have an older version? Install this one the same way, over the top: your songs, scores and playlists are kept. Version 1.0.0 couldn't play any song on some phones ("Invalid audio buffer size"); 1.0.1 fixed that. In 1.0.2, Hard and Expert are faster instead of busier. Songs you imported before 1.0.2 get their levels rebuilt in the background the first time you open the app.
+Already have an older version? Install this one the same way, over the top: your songs, scores and playlists are kept. Version 1.0.0 couldn't play any song on some phones ("Invalid audio buffer size"); 1.0.1 fixed that. In 1.0.2, Hard and Expert became faster instead of busier; songs you imported earlier get their levels rebuilt in the background the first time you open the app. 1.0.3 fixes song titles that showed in dark text.
 
-From a computer with USB debugging turned on: `adb install release/Lanefall-1.0.2.apk`.
+From a computer with USB debugging turned on: `adb install release/Lanefall-1.0.3.apk`.
 
 ## How to play
 

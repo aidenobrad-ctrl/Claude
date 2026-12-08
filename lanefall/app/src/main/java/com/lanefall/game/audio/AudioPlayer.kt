@@ -60,6 +60,10 @@ class AudioPlayer(private val open: (startSec: Double) -> PcmReader) {
 
     val isPlaying: Boolean get() = playing
 
+    /** Frames the audio device has played since the last start (for tests and diagnostics). */
+    val framesPlayed: Long
+        get() = synchronized(lock) { (track?.playbackHeadPosition ?: 0).toLong() and 0xffffffffL }
+
     /** Call once per frame: nudges the clock toward the audio hardware position. */
     fun sync(now: Long) {
         synchronized(lock) {

@@ -43,7 +43,8 @@ class AudioBufferDeviceTest {
         try {
             build(44100, 44100 * 4 / 8).release()
             fail("22050 bytes should be refused")
-        } catch (e: IllegalArgumentException) {
+        } catch (e: UnsupportedOperationException) {
+            // AudioTrack.Builder wraps the size check's IllegalArgumentException.
             assertEquals("Invalid audio buffer size.", e.message)
         }
     }

@@ -4,6 +4,7 @@ import com.lanefall.game.core.Chart
 import com.lanefall.game.core.Difficulty
 import com.lanefall.game.core.LANES
 import com.lanefall.game.core.NoteType
+import com.lanefall.game.core.tileSeconds
 import com.lanefall.game.gen.AudioAnalyzer
 import com.lanefall.game.gen.BeatGrid
 import com.lanefall.game.gen.BuiltinSongs
@@ -27,10 +28,13 @@ class LevelGeneratorTest {
             assertTrue("$label lane", n.lane in 0 until LANES)
             assertTrue("$label end", n.end >= n.t)
         }
+        // Tiles in one lane never overlap on screen at the chart's own speed.
+        val tileT = tileSeconds(c.travel)
         for (lane in 0 until LANES) {
             val ln = notes.filter { it.lane == lane }
             for (i in 1 until ln.size) {
-                assertTrue("$label overlap in lane $lane at ${ln[i].t}", ln[i].t >= ln[i - 1].end + 0.05)
+                val top = maxOf(ln[i - 1].end, ln[i - 1].t + tileT)
+                assertTrue("$label overlap in lane $lane at ${ln[i].t}", ln[i].t >= top)
             }
         }
         // Slides come in chains of 3+ adjacent-lane segments moving one way.
@@ -55,12 +59,12 @@ class LevelGeneratorTest {
     }
 
     @Test
-    fun builtinChartsHaveEveryTileTypeAndRisingDensity() {
+    fun builtinChartsHaveEveryTileTypeAndGetFasterNotBusier() {
         for (song in BuiltinSongs.songs) {
             val set = BuiltinSongs.charts(song)
             val counts = Difficulty.entries.map { set.charts[it]!!.notes.size }
             for ((d, c) in set.charts) checkValid(c, "${song.title} $d")
-            for (i in 1 until counts.size) assertTrue("${song.title} density $counts", counts[i] >= counts[i - 1])
+            checkHarderIsFasterNotBusier(set.charts, song.title)
             val easy = set.charts[Difficulty.EASY]!!.notes
             assertTrue("${song.title} easy has holds", easy.any { it.type == NoteType.HOLD })
             assertTrue("${song.title} easy has no slides", easy.none { it.type == NoteType.SLIDE })
@@ -74,6 +78,22 @@ class LevelGeneratorTest {
             println("${song.title}: notes per difficulty $counts, " +
                 "slides ${Difficulty.entries.map { d -> set.charts[d]!!.notes.count { it.type == NoteType.SLIDE } }}, " +
                 "holds ${Difficulty.entries.map { d -> set.charts[d]!!.notes.count { it.type == NoteType.HOLD } }}")
+        }
+    }
+
+    /**
+     * Harder levels fall faster but don't add tiles: Hard and Expert have no
+     * more tiles than Normal (a fill beat or two of slack).
+     */
+    private fun checkHarderIsFasterNotBusier(charts: Map<Difficulty, Chart>, label: String) {
+        val travel = Difficulty.entries.map { charts[it]!!.travel }
+        for (i in 1 until travel.size) assertTrue("$label speed $travel", travel[i] < travel[i - 1] * 0.95)
+        val normal = charts[Difficulty.NORMAL]!!.notes.size
+        assertTrue("$label easy", charts[Difficulty.EASY]!!.notes.size <= normal)
+        for (d in listOf(Difficulty.HARD, Difficulty.EXPERT)) {
+            val n = charts[d]!!.notes.size
+            assertTrue("$label $d has $n tiles, Normal $normal", n <= normal + 2)
+            assertTrue("$label $d has $n tiles, Normal $normal", n >= normal * 0.8)
         }
     }
 
@@ -137,6 +157,7 @@ class LevelGeneratorTest {
 
         val grid = BeatGrid(a.beats, 60 / a.bpm, a.downbeatPhase)
         val set = ChartBuilder.buildAll(a.events, grid, a.bpm, a.duration, a::energyAt, 42)
+        checkHarderIsFasterNotBusier(set.charts, "analysed")
         for ((d, c) in set.charts) {
             checkValid(c, "analysed $d")
             // Tiles sit on the music: most land within 60 ms of a detected onset or a beat.

@@ -12,18 +12,18 @@ An offline 4-lane falling-tile rhythm game for Android, written in Kotlin. Lanef
 
 ## Install on your phone
 
-The ready-made APK is [`release/Lanefall-1.0.1.apk`](release/Lanefall-1.0.1.apk). It needs Android 8.0 or newer and is about 1.4 MB.
+The ready-made APK is [`release/Lanefall-1.0.2.apk`](release/Lanefall-1.0.2.apk). It needs Android 8.0 or newer and is about 1.4 MB.
 
-1. On your phone, open this download link: <https://github.com/aidenobrad-ctrl/Claude/raw/ccr-f62fe833-hfvq9c/lanefall/release/Lanefall-1.0.1.apk>. Or browse to `lanefall/release/Lanefall-1.0.1.apk` on GitHub and tap **Download raw file**.
+1. On your phone, open this download link: <https://github.com/aidenobrad-ctrl/Claude/raw/ccr-f62fe833-hfvq9c/lanefall/release/Lanefall-1.0.2.apk>. Or browse to `lanefall/release/Lanefall-1.0.2.apk` on GitHub and tap **Download raw file**.
 2. Open the downloaded file from the notification or from the **Files / Downloads** app.
 3. If Android asks, allow your browser or Files app to **Install unknown apps**, then go back and tap **Install**.
 4. Open **Lanefall**. The first launch spends a few seconds (10–30 s on most phones) creating the three built-in songs.
 
 Play Protect may warn that it doesn't recognise the developer. That's because the app isn't from the Play Store. Choose **Install anyway** if you're happy to proceed.
 
-Already have 1.0.0? Install 1.0.1 the same way, over the top: your songs, scores and playlists are kept. 1.0.0 couldn't play any song on some phones ("Invalid audio buffer size"); 1.0.1 fixes that.
+Already have an older version? Install this one the same way, over the top: your songs, scores and playlists are kept. Version 1.0.0 couldn't play any song on some phones ("Invalid audio buffer size"); 1.0.1 fixed that. In 1.0.2, Hard and Expert are faster instead of busier. Songs you imported before 1.0.2 get their levels rebuilt in the background the first time you open the app.
 
-From a computer with USB debugging turned on: `adb install release/Lanefall-1.0.1.apk`.
+From a computer with USB debugging turned on: `adb install release/Lanefall-1.0.2.apk`.
 
 ## How to play
 
@@ -41,12 +41,16 @@ From a computer with USB debugging turned on: `adb install release/Lanefall-1.0.
 
 ### Difficulties
 
-| | Tiles land on | Fall time (top to line) | Extras |
+Harder levels don't add tiles. Hard and Expert have about as many tiles as Normal in every part of the song. What changes is how fast they fall and how closely they follow the music: on Hard and Expert, tiles land on the melody's real rhythm (quick runs, off-beat notes, triplets), and filler such as hi-hat ticks is left out.
+
+| | Fall time (top to line) | Tiles land on | Extras |
 |---|---|---|---|
-| Easy | Beats | 2.05 s | Long tiles on sustained notes; no slides |
-| Normal | Half beats | 1.65 s | Doubles on strong downbeats; short slides |
-| Hard | Quarter beats | 1.32 s | More doubles, double-long tiles, slides |
-| Expert | Quarter beats | 1.06 s | Densest charts, overlapping long tiles |
+| Easy | 2.05 s | Beats (fewer tiles) | Long tiles on sustained notes; no slides |
+| Normal | 1.65 s | Half beats | Doubles on strong downbeats; short slides |
+| Hard | 1.18 s | The melody's own rhythm | Doubles on accents, double-long tiles, slides, tiles under long tiles |
+| Expert | 0.88 s | The melody's own rhythm | As Hard, closer together, more long tiles |
+
+Fall times vary a little with the song's tempo.
 
 The **Scroll speed** setting scales every difficulty from 0.7× to 1.6×.
 

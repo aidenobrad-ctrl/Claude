@@ -12,9 +12,11 @@ import com.lanefall.game.core.EngineState
 import com.lanefall.game.core.FxEvent
 import com.lanefall.game.core.GameEngine
 import com.lanefall.game.core.GameNote
+import com.lanefall.game.core.HIT_LINE_FRACTION
 import com.lanefall.game.core.Judgement
 import com.lanefall.game.core.LANES
 import com.lanefall.game.core.NoteType
+import com.lanefall.game.core.TILE_HEIGHT_FRACTION
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.floor
@@ -35,8 +37,8 @@ class Renderer(private val density: Float) {
     var height = 1
         private set
     val laneW get() = width / LANES.toFloat()
-    val hitY get() = height * 0.80f
-    val tileH get() = height * 0.19f
+    val hitY get() = height * HIT_LINE_FRACTION
+    val tileH get() = height * TILE_HEIGHT_FRACTION
     val pauseRect = RectF()
 
     // Backdrop moods (top, middle, bottom). Original palette.

@@ -192,6 +192,25 @@ class Repository(private val ctx: Context) {
         }
     }
 
+    /**
+     * Rebuilds, one at a time, the levels of imported songs that an older level
+     * generator made. A song that can't be rebuilt keeps its old levels; its
+     * card's Rebuild levels button tries again.
+     */
+    suspend fun updateOldLevels() {
+        val old = _library.value.songs.filter { !it.builtin && it.genVersion < ChartBuilder.VERSION && audioFile(it).exists() }
+        try {
+            for ((i, s) in old.withIndex()) {
+                builtinStatus.value = "Updating levels to the new difficulty rules (${i + 1}/${old.size})…"
+                if (!regenerate(s.id)) {
+                    edit { lib -> lib.copy(songs = lib.songs.map { if (it.id == s.id) it.copy(genVersion = ChartBuilder.VERSION) else it }) }
+                }
+            }
+        } finally {
+            if (old.isNotEmpty()) builtinStatus.value = null
+        }
+    }
+
     private fun writeWav(file: File, pcm: ShortArray, rate: Int, channels: Int) {
         val tmp = File(file.parentFile, file.name + ".tmp")
         RandomAccessFile(tmp, "rw").use { f ->

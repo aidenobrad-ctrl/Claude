@@ -53,7 +53,10 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val repo = (application as LanefallApp).repo
-        lifecycleScope.launch { repo.ensureBuiltins() }
+        lifecycleScope.launch {
+            repo.ensureBuiltins()
+            repo.updateOldLevels()
+        }
         readShare(intent)
         setContent {
             LanefallTheme {

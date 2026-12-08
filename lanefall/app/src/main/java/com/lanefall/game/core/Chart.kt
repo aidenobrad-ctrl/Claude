@@ -6,6 +6,15 @@ import kotlinx.serialization.Serializable
 /** Number of lanes on the board. */
 const val LANES = 4
 
+/** Height of the hit line from the top, as a fraction of the screen height. */
+const val HIT_LINE_FRACTION = 0.80f
+
+/** Height of a tap tile, as a fraction of the screen height. */
+const val TILE_HEIGHT_FRACTION = 0.19f
+
+/** Seconds of song time that one tile covers on screen when tiles take [travel] s to fall. */
+fun tileSeconds(travel: Double): Double = travel * TILE_HEIGHT_FRACTION / HIT_LINE_FRACTION
+
 @Serializable
 enum class NoteType {
     /** A short tile: tap once. */
@@ -16,12 +25,17 @@ enum class NoteType {
     @SerialName("s") SLIDE,
 }
 
+/**
+ * [baseTravel] is how many seconds a tile takes to fall from the top of the
+ * screen to the hit line. Harder levels are mostly harder because tiles fall
+ * faster, not because there are more of them.
+ */
 @Serializable
 enum class Difficulty(val label: String, val baseTravel: Double) {
     EASY("Easy", 2.05),
     NORMAL("Normal", 1.65),
-    HARD("Hard", 1.32),
-    EXPERT("Expert", 1.06);
+    HARD("Hard", 1.18),
+    EXPERT("Expert", 0.88);
 }
 
 /**

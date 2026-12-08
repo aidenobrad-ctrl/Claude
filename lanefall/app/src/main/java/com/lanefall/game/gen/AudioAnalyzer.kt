@@ -22,6 +22,11 @@ class MusicEvent(
     val sustain: Double,
     /** Notes struck together (chords in built-in songs; 1 for analysed audio). */
     val chord: Int = 1,
+    /**
+     * Share of the onset below 2 kHz, 0..1. Melody notes, bass and kicks score
+     * high; hi-hats and other bright ticks score low.
+     */
+    val tonal: Double = 1.0,
 )
 
 class Analysis(
@@ -189,11 +194,20 @@ object AudioAnalyzer {
             val sustain = if (strength >= 0.25 && window > 0.3 && !pitch.isNaN()) {
                 estimateSustain(pcm, t, window, pitch, fft, buf, mag)
             } else 0.0
-            events.add(MusicEvent(max(0.0, t), strength, pitch, sustain))
+            var lm = 0f; var hi = 0f
+            for (g in max(0, f - 1)..min(frames - 1, f + 1)) { lm += low[g] * 1.2f + mid[g]; hi += high[g] * 0.6f }
+            val tonal = if (lm + hi > 0f) (lm / (lm + hi)).toDouble() else 1.0
+            events.add(MusicEvent(max(0.0, t), strength, pitch, sustain, tonal = tonal))
             if (i % 50 == 0) progress(0.75f + 0.25f * i / max(1, peaks.size))
         }
         progress(1f)
-        return Analysis(duration, bpm, beats, bestPhase, events, loud, fr)
+        // The high band spans far more FFT bins, so raw shares sit low; scale them
+        // so this song's more tonal onsets read near 1 and bright ticks well below.
+        val ref = events.map { it.tonal }.sorted().let { if (it.isEmpty()) 1.0 else it[(it.size * 3) / 4] }
+        val scaled = if (ref > 1e-6) events.map {
+            MusicEvent(it.t, it.strength, it.pitch, it.sustain, it.chord, (it.tonal / ref).coerceIn(0.0, 1.0))
+        } else events
+        return Analysis(duration, bpm, beats, bestPhase, scaled, loud, fr)
     }
 
     private const val MIDI_LO = 45  // A2

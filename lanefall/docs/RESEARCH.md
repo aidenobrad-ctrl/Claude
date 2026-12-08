@@ -50,7 +50,8 @@ Sources: [wackysteps guide](https://wackysteps.com/magic-tiles-3/), [magictiles-
 | Slide tiles | Missing the first segment fails. Missing a later segment only breaks the combo |
 | Fails | A tile passing the line more than 150 ms late; with Strict taps on, a tap on an empty lane. Taps within 120 ms of a hit in the same or an adjacent lane, or on a lane you're holding, are forgiven |
 | Stars and crowns | Stars at ⅓, ⅔ and the end of the song. With Endless rounds on, each further round is 12% faster and adds a crown, up to 3 |
-| Speed | Fall time per difficulty (Easy 2.05 s, Normal 1.65 s, Hard 1.32 s, Expert 1.06 s from top to line), times the Scroll speed setting |
+| Speed | Fall time per difficulty (Easy 2.05 s, Normal 1.65 s, Hard 1.18 s, Expert 0.88 s from top to line), adjusted slightly for tempo, times the Scroll speed setting |
+| Difficulty | Since 1.0.2, harder levels are faster rather than busier. Hard and Expert are capped at Normal's tile count in every 8-beat stretch (doubles and filler beats count). Within that cap they keep the strongest, most tuneful notes at their real timing (sixteenths and triplets) and leave out weak off-beat ticks. Tiles in one lane never overlap on screen at the level's speed |
 | Revive | Rewinds to 2 s before the mistake. A 3-2-1 countdown plays over the music leading up to that point, then the tiles move again. Limit: 0, 1, 2, 3, 5, 10 or unlimited |
 
 ## Testing and known limitations
@@ -72,7 +73,19 @@ Sources: [wackysteps guide](https://wackysteps.com/magic-tiles-3/), [magictiles-
 
 Version 1.0.0 couldn't play any song, built-in ones included, on many phones. It asked Android for an audio buffer of an eighth of a second, which at 44.1 kHz is 22,050 bytes. Audio is sent in 4-byte frames (16-bit stereo), and 22,050 isn't a whole number of frames, so Android refused the request with "Invalid audio buffer size." The emulator used for testing reports a large minimum buffer, so it never asked for that size and the bug didn't show.
 
-1.0.1 rounds the buffer up to whole frames. If a phone still refuses, it retries at the phone's own minimum size, and only then shows an error that names the sample rate. Tests: `AudioBufferTest` (JVM) checks the size for every common sample rate and device minimum. `AudioBufferDeviceTest` (on a device) checks that Android refuses the old size with exactly that message and accepts the new sizes.
+1.0.1 rounds the buffer up to whole frames. If a phone still refuses, it retries at the phone's own minimum size, and only then shows an error that names the sample rate. Tests: `AudioBufferTest` (JVM) checks the size for every common sample rate and device minimum. `AudioBufferDeviceTest` ran on the emulator: Android refused the old 22,050-byte buffer with exactly "Invalid audio buffer size." and opened the new size at every rate from 8 to 96 kHz, including for small device minimums like the user's phone may report.
+
+### Changed in 1.0.2: harder levels are faster, not busier
+
+Before 1.0.2, Hard and Expert added tiles: on the built-in songs run through the import pipeline, Expert had up to 3.4× Normal's tiles (259 v 76 on Night Circuit), and most of the extra ones followed hi-hats, not the tune. `MusicSyncTest` now measures every level against the written score:
+
+| Song (analysed audio) | Tiles Normal / Hard / Expert, before | After | Rows on the melody or a beat, Expert before → after |
+|---|---|---|---|
+| Glasswing | 91 / 161 / 158 | 93 / 93 / 90 | 63% → 91% |
+| Night Circuit | 76 / 161 / 259 | 76 / 76 / 75 | 42% → 100% |
+| Paper Lanterns | 90 / 125 / 126 | 90 / 90 / 88 | 54% → 61% (the rest sit on its off-beat piano chords) |
+
+Fall times for Hard and Expert went from 1.32 s and 1.06 s to 1.18 s and 0.88 s.
 
 ### Not verified, or limited
 

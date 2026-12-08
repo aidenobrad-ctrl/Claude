@@ -6,12 +6,12 @@ import com.lanefall.game.core.Difficulty
 import com.lanefall.game.core.LANES
 import com.lanefall.game.core.NoteSpec
 import com.lanefall.game.core.NoteType
+import com.lanefall.game.core.tileSeconds
 import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
-import kotlin.math.roundToLong
 import kotlin.random.Random
 
 /** Maps between seconds and (fractional) beat positions on a tracked beat grid. */
@@ -43,16 +43,36 @@ class BeatGrid(val beats: DoubleArray, val beatLen: Double, val downbeatPhase: I
     fun isDownbeat(p: Double) = isBeat(p) && Math.floorMod(Math.round(p) - downbeatPhase, 4L) == 0L
 }
 
-/** Turns musical events and a beat grid into playable charts for every difficulty. */
+/**
+ * Turns musical events and a beat grid into playable charts for every difficulty.
+ *
+ * Harder levels are harder because tiles fall faster and sit exactly on the
+ * melody's own rhythm (sixteenths, triplets, off-beats), not because extra
+ * tiles are added: Hard and Expert get about as many tiles as Normal in every
+ * stretch of the song, and the extra precision goes on the notes you can hear.
+ */
 object ChartBuilder {
     /** Bump when the generator changes so stored charts can be rebuilt. */
-    const val VERSION = 1
+    const val VERSION = 2
+
+    /** Hard and Expert match Normal's tile count over windows of this many beats. */
+    private const val WINDOW_BEATS = 8.0
 
     class Params(
+        /** Straight grid steps per beat. */
         val subdiv: Int,
+        /** Also snap to eighth-note triplets, for swing and shuffle rhythms. */
+        val triplets: Boolean,
         val minGap: Double,
         val minGapBeats: Double,
-        val fillBeats: Double,
+        /** How strongly tiles are pulled onto the beat rather than the melody's own rhythm. */
+        val metricWeight: Double,
+        /** Preference for pitched notes that ring (the tune) over short hits. */
+        val melodyWeight: Double,
+        /** Tiles allowed per window as a multiple of Normal's (0 = no cap). */
+        val budget: Double,
+        /** Leave out weak off-beat ticks that are not part of the tune (hi-hats). */
+        val skipTicks: Boolean,
         val doubleThresh: Double,
         val doubleOnlyDownbeats: Boolean,
         val doubleEveryBeats: Double,
@@ -65,10 +85,10 @@ object ChartBuilder {
     )
 
     fun params(d: Difficulty): Params = when (d) {
-        Difficulty.EASY -> Params(1, 0.42, 1.0, 2.0, 9.0, true, 999.0, false, 2.0, 0.6, false, 0, 999.0)
-        Difficulty.NORMAL -> Params(2, 0.25, 0.5, 2.0, 0.95, true, 8.0, false, 1.5, 0.5, false, 3, 8.0)
-        Difficulty.HARD -> Params(4, 0.15, 0.25, 1.0, 0.8, false, 3.0, true, 1.5, 0.4, true, 4, 6.0)
-        Difficulty.EXPERT -> Params(4, 0.105, 0.25, 1.0, 0.62, false, 2.0, true, 1.5, 0.35, true, 4, 4.0)
+        Difficulty.EASY -> Params(1, false, 0.42, 1.0, 1.0, 0.1, 0.0, false, 9.0, true, 999.0, false, 2.0, 0.6, false, 0, 999.0)
+        Difficulty.NORMAL -> Params(2, false, 0.25, 0.5, 1.0, 0.2, 0.0, false, 0.95, true, 8.0, false, 1.5, 0.5, false, 3, 8.0)
+        Difficulty.HARD -> Params(4, true, 0.15, 0.25, 0.55, 0.35, 1.0, true, 0.95, false, 4.0, true, 1.5, 0.4, true, 4, 6.0)
+        Difficulty.EXPERT -> Params(4, true, 0.11, 0.25, 0.45, 0.4, 1.0, true, 0.95, false, 4.0, true, 1.5, 0.35, true, 4, 4.0)
     }
 
     private class Cand(
@@ -87,6 +107,8 @@ object ChartBuilder {
         var slideSeg = 0
         var slideLen = 0
         var slideDir = 0
+        /** Added to keep a beat going through a stretch with no tiles. */
+        var fill = false
     }
 
     fun buildAll(
@@ -97,7 +119,10 @@ object ChartBuilder {
         energyAt: (Double) -> Double,
         seed: Long,
     ): ChartSet {
-        val charts = Difficulty.entries.associateWith { build(it, events, grid, bpm, duration, energyAt, seed) }
+        val normal = build(Difficulty.NORMAL, events, grid, bpm, duration, energyAt, seed)
+        val charts = Difficulty.entries.associateWith {
+            if (it == Difficulty.NORMAL) normal else build(it, events, grid, bpm, duration, energyAt, seed, normal)
+        }
         return ChartSet(VERSION, bpm, charts)
     }
 
@@ -109,12 +134,17 @@ object ChartBuilder {
         duration: Double,
         energyAt: (Double) -> Double,
         seed: Long,
+        /** Normal's chart for the same song; Hard and Expert match its tile count. */
+        reference: Chart? = null,
     ): Chart {
         val p = params(diff)
         val rng = Random(seed * 31 + diff.ordinal)
         val beatLen = 60.0 / bpm
         val effGap = max(p.minGap, p.minGapBeats * beatLen)
         val endLimit = duration - 0.4
+        val travel = diff.baseTravel * (120.0 / bpm).pow(0.25).coerceIn(0.88, 1.12)
+        // Time one tile covers on screen: the next tile in the same lane must start after it.
+        val tileT = tileSeconds(travel)
 
         fun metric(gp: Double): Double = when {
             grid.isDownbeat(gp) -> 0.35
@@ -124,40 +154,41 @@ object ChartBuilder {
         }
 
         // 1. Snap events to this difficulty's grid; keep the strongest per slot.
+        //    Slots are keyed in twelfths of a beat so straight and triplet
+        //    positions never collide.
         val slots = HashMap<Long, Cand>()
         for (e in events) {
             val bp = grid.pos(e.t)
-            val gi = (bp * p.subdiv).roundToLong()
-            val gp = gi.toDouble() / p.subdiv
+            var gp = Math.round(bp * p.subdiv).toDouble() / p.subdiv
+            var err = abs(bp - gp)
+            if (p.triplets) {
+                val tp = Math.round(bp * 3).toDouble() / 3
+                val te = abs(bp - tp)
+                if (te + 0.03 < err) { gp = tp; err = te }
+            }
             val gt = grid.time(gp)
             if (gt < 0.15 || gt > endLimit) continue
-            val err = abs(bp - gp)
-            val pri = e.strength + metric(gp) - err * 1.2 + (e.chord - 1) * 0.15
-            val old = slots[gi]
+            if (p.skipTicks && !grid.isBeat(gp) && e.tonal < 0.6 && e.strength < 1.0) continue
+            val key = Math.round(gp * 12)
+            val melodic = if (e.pitch.isNaN()) 0.0 else min(1.0, e.sustain / (0.5 * beatLen))
+            val pri = e.strength * (0.4 + 0.6 * e.tonal) + p.metricWeight * metric(gp) +
+                p.melodyWeight * melodic - err * 1.2 + (e.chord - 1) * 0.15
+            val old = slots[key]
             if (old == null || pri > old.priority) {
-                slots[gi] = Cand(gt, gp, e.strength, e.pitch, max(0.0, e.sustain - (gt - e.t)), e.chord, pri)
+                slots[key] = Cand(gt, gp, e.strength, e.pitch, max(0.0, e.sustain - (gt - e.t)), e.chord, pri)
             }
-        }
-        // 2. Fill audible stretches with no onsets so the board never goes empty.
-        val firstBeat = max(0.0, Math.ceil(grid.pos(0.3)))
-        val lastBeat = floor(grid.pos(endLimit))
-        val fillStep = if (p.fillBeats >= 2) 1.0 else 1.0
-        var b = firstBeat
-        val present = slots.values.map { it.gp }.sorted()
-        while (b <= lastBeat) {
-            val t = grid.time(b)
-            if (energyAt(t) >= 0.12 && !hasNear(present, b, p.fillBeats / 2 + 1e-6)) {
-                val gi = (b * p.subdiv).roundToLong()
-                if (slots[gi] == null) {
-                    val near = nearestEvent(events, t)
-                    slots[gi] = Cand(t, b, 0.15, near?.pitch ?: Double.NaN, 0.0, 1, 0.15 + metric(b))
-                }
-            }
-            b += fillStep
         }
 
-        // 3. Thin to the difficulty's density, strongest first. Spacing is measured
-        // on the beat grid so small wobbles in tracked beats do not matter.
+        // 2. Thin to the difficulty's spacing, strongest first. Spacing is measured
+        //    on the beat grid so small wobbles in tracked beats do not matter.
+        //    Hard and Expert also stop at Normal's tile count in each window, so
+        //    they keep the notes that matter most instead of adding more.
+        val windowCap: Map<Long, Int>? = if (p.budget > 0) {
+            val ref = reference ?: build(Difficulty.NORMAL, events, grid, bpm, duration, energyAt, seed)
+            ref.notes.groupingBy { window(grid.pos(it.t)) }.eachCount()
+                .mapValues { (_, n) -> Math.round(n * p.budget).toInt() }
+        } else null
+        val used = HashMap<Long, Int>()
         val gapBeats = effGap / beatLen - 0.02
         val chosen = ArrayList<Cand>()
         val positions = java.util.TreeSet<Double>()
@@ -166,8 +197,28 @@ object ChartBuilder {
             val hi = positions.ceiling(c.gp - 1e-9)
             if (lo != null && c.gp - lo < gapBeats) continue
             if (hi != null && hi - c.gp < gapBeats) continue
+            if (windowCap != null) {
+                val w = window(c.gp)
+                if ((used[w] ?: 0) >= (windowCap[w] ?: 0)) continue
+                used[w] = (used[w] ?: 0) + 1
+            }
             positions.add(c.gp)
             chosen.add(c)
+        }
+
+        // 3. Keep a beat going through audible stretches that have no tiles for
+        //    two beats or more, so the board never goes empty.
+        val firstBeat = max(0.0, Math.ceil(grid.pos(0.3)))
+        val lastBeat = floor(grid.pos(endLimit))
+        val present = positions.toList()
+        var b = firstBeat
+        while (b <= lastBeat) {
+            val t = grid.time(b)
+            if (energyAt(t) >= 0.12 && !hasNear(present, b, 1.0 + 1e-6)) {
+                val near = nearestEvent(events, t)
+                chosen.add(Cand(t, b, 0.15, near?.pitch ?: Double.NaN, 0.0, 1, 0.15 + metric(b)).also { it.fill = true })
+            }
+            b += 1.0
         }
         chosen.sortBy { it.t }
 
@@ -287,16 +338,36 @@ object ChartBuilder {
             lastDouble = c.t
         }
 
-        // 7. Lanes: follow the melody's direction, avoid busy lanes and fast repeats.
+        // A double is two tiles, and fill beats count too. Where a window ends up
+        // past Normal's tile count, drop its weakest single taps to make room,
+        // or failing that, a double.
+        if (windowCap != null) {
+            val byWindow = chosen.groupBy { window(it.gp) }
+            val drop = HashSet<Cand>()
+            for ((w, list) in byWindow) {
+                val cap = windowCap[w] ?: 0
+                var tiles = list.size + list.count { it.double }
+                if (tiles <= cap) continue
+                val spare = list.filter { !it.fill && !it.double && !it.hold && it.slideGroup < 0 }.sortedBy { it.priority }
+                for (c in spare) { if (tiles <= cap) break; drop.add(c); tiles-- }
+                for (c in list.filter { it.double }.sortedBy { it.strength }) { if (tiles <= cap) break; c.double = false; tiles-- }
+            }
+            if (drop.isNotEmpty()) chosen.removeAll(drop)
+        }
+
+        // 7. Lanes: follow the melody's direction (higher notes to the right, a
+        //    repeated note on the same key when there is room), and never let two
+        //    tiles in one lane overlap on screen at this level's speed.
         val busyUntil = DoubleArray(LANES) { -1e9 }
-        val lastInLane = DoubleArray(LANES) { -1e9 }
+        val freeAt = DoubleArray(LANES) { -1e9 }
         var prevLane = rng.nextInt(LANES)
         var prevPitch = Double.NaN
         var prevT = -1e9
         val out = ArrayList<NoteSpec>()
         val jackGap = max(0.2, effGap * 1.2)
 
-        fun free(l: Int, t: Double) = l in 0 until LANES && busyUntil[l] < t - 0.06 && t - lastInLane[l] >= 0.1
+        fun free(l: Int, t: Double) = l in 0 until LANES && busyUntil[l] < t - 0.06 && t >= freeAt[l]
+        fun place(l: Int, t: Double, end: Double) { freeAt[l] = max(end, t + tileT) + 0.02 }
 
         var i = 0
         while (i < chosen.size) {
@@ -314,7 +385,7 @@ object ChartBuilder {
                         val lane = start + m * c.slideDir
                         val n = chain[m]
                         out.add(NoteSpec(n.t, lane, NoteType.SLIDE, n.t, n.slideGroup, m))
-                        lastInLane[lane] = n.t
+                        place(lane, n.t, n.t)
                     }
                     prevLane = start + (k - 1) * c.slideDir
                     prevPitch = chain.last().pitch.takeUnless { it.isNaN() } ?: prevPitch
@@ -329,10 +400,11 @@ object ChartBuilder {
             val gap = c.t - prevT
             var desired: Int
             val d = c.pitch - prevPitch
+            val repeat = !d.isNaN() && abs(d) < 0.5
             desired = if (d.isNaN()) {
                 prevLane + if (rng.nextBoolean()) 1 else -1
-            } else if (abs(d) < 0.5) {
-                if (gap >= 0.3) prevLane else prevLane + if (rng.nextBoolean()) 1 else -1
+            } else if (repeat) {
+                prevLane
             } else {
                 val step = if (abs(d) >= 7) 2 else 1
                 prevLane + (if (d > 0) step else -step)
@@ -341,7 +413,7 @@ object ChartBuilder {
             if (desired < 0) desired = min(LANES - 1, prevLane + 1 + rng.nextInt(2))
 
             val order = (0 until LANES).sortedBy { abs(it - desired) + rng.nextDouble() * 0.3 }
-            val lane = order.firstOrNull { l -> free(l, c.t) && !(l == prevLane && gap < jackGap) }
+            val lane = order.firstOrNull { l -> free(l, c.t) && (repeat || !(l == prevLane && gap < jackGap)) }
                 ?: order.firstOrNull { l -> free(l, c.t) }
             if (lane == null) { i++; continue }
 
@@ -349,7 +421,7 @@ object ChartBuilder {
             val end = if (c.hold) c.end else c.t
             out.add(NoteSpec(c.t, lane, type, end))
             if (c.hold) busyUntil[lane] = end
-            lastInLane[lane] = end
+            place(lane, c.t, end)
 
             if (c.double) {
                 val partners = listOf(lane + 2, lane - 2, LANES - 1 - lane, lane + 3, lane - 3)
@@ -357,7 +429,7 @@ object ChartBuilder {
                 if (partner != null) {
                     out.add(NoteSpec(c.t, partner, type, end))
                     if (c.hold) busyUntil[partner] = end
-                    lastInLane[partner] = end
+                    place(partner, c.t, end)
                 }
             }
             prevLane = lane
@@ -367,7 +439,6 @@ object ChartBuilder {
         }
 
         val notes = sanitize(out)
-        val travel = diff.baseTravel * (120.0 / bpm).pow(0.25).coerceIn(0.88, 1.12)
         return Chart(diff, bpm, travel, duration, notes)
     }
 
@@ -392,6 +463,8 @@ object ChartBuilder {
         }
         return fixed.sortedWith(compareBy({ it.t }, { it.lane }))
     }
+
+    private fun window(beatPos: Double): Long = floor(beatPos / WINDOW_BEATS).toLong()
 
     private fun hasNear(sorted: List<Double>, x: Double, r: Double): Boolean {
         var lo = 0

@@ -648,7 +648,7 @@ class Renderer(private val density: Float) {
                         laneFlash[l] = 1f
                         laneFlashKind[l] = 0
                     }
-                    ring(width / 2f, height * 0.4f, gold, width * 0.6f, 0.6f, 8 * density)
+                    ring(width / 2f, height * 0.24f, gold, width * 0.6f, 0.6f, 8 * density)
                 }
                 FxEvent.STAR -> {
                     starFlash = 0f
@@ -929,12 +929,13 @@ class Renderer(private val density: Float) {
             big.color = gold
             big.alpha = (255 * a).toInt()
             big.setShadowLayer(18 * density, 0f, 0f, Color.argb((200 * a).toInt(), 255, 150, 60))
-            c.drawText(bannerText, w / 2, h * 0.42f, big)
+            // Above the judgement and combo counter (judgeY is about 0.52 h), so the three never overlap.
+            c.drawText(bannerText, w / 2, h * 0.27f, big)
             big.clearShadowLayer()
             label.textSize = h * 0.026f
             label.color = Color.WHITE
             label.alpha = (255 * a).toInt()
-            c.drawText("COMBO!", w / 2, h * 0.42f + h * 0.04f, label)
+            c.drawText("COMBO!", w / 2, h * 0.27f + h * 0.04f, label)
         }
 
         // Countdown with a ring that empties each second.
@@ -976,7 +977,8 @@ class Renderer(private val density: Float) {
         }
 
         // Pause button: a glass circle.
-        if (e.state == EngineState.PLAYING || e.state == EngineState.COUNTDOWN || e.state == EngineState.READY) {
+        // Not shown while waiting for START: there is nothing to pause yet, and a tap there then belongs to the board.
+        if (e.state == EngineState.PLAYING || e.state == EngineState.COUNTDOWN) {
             fill.color = Color.BLACK
             fill.alpha = 70
             c.drawCircle(pauseRect.centerX(), pauseRect.centerY(), pauseRect.width() / 2, fill)

@@ -2,13 +2,8 @@ package com.lanefall.game.ui
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -48,12 +43,16 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.withFrameMillis
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.CornerRadius
@@ -77,6 +76,7 @@ import com.lanefall.game.core.Difficulty
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
+import kotlinx.coroutines.delay
 
 // ---------------------------------------------------------------------------- backdrop
 
@@ -86,9 +86,23 @@ import kotlin.math.sin
  */
 @Composable
 fun LanefallBackdrop(modifier: Modifier = Modifier) {
-    val drift by rememberInfiniteTransition(label = "backdrop").animateFloat(
-        0f, 1f, infiniteRepeatable(tween(14000, easing = LinearEasing), RepeatMode.Reverse), label = "drift",
-    )
+    // The glows drift back and forth over 14 s. That is slow enough to update 10 times a second instead of
+    // every frame, which saves redrawing the whole screen 60-120 times a second on the menus. Frame-based
+    // waiting pauses it while the app is in the background, and it stays still if the phone's animations
+    // are turned off.
+    val context = LocalContext.current
+    var drift by remember { mutableFloatStateOf(0.5f) }
+    LaunchedEffect(Unit) {
+        val scale = android.provider.Settings.Global.getFloat(context.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
+        if (scale == 0f) return@LaunchedEffect
+        val start = withFrameMillis { it }
+        while (true) {
+            val p = ((withFrameMillis { it } - start) % 28_000L) / 14_000f
+            val tri = if (p <= 1f) p else 2f - p
+            drift = tri * tri * (3f - 2f * tri)
+            delay(100)
+        }
+    }
     Canvas(modifier.fillMaxSize().background(Palette.backdrop)) {
         val w = size.width
         val h = size.height
@@ -383,10 +397,20 @@ private val artPairs = listOf(
     Color(0xFFFF6B9E) to Color(0xFF8C6CFF),
 )
 
+/** Spreads similar strings' hash codes apart (MurmurHash3's finaliser), so songs with alike ids get different art. */
+private fun mixHash(x: Int): Int {
+    var h = x
+    h = h xor (h ushr 16)
+    h *= -0x7a143595
+    h = h xor (h ushr 13)
+    h *= -0x3d4d51cb
+    return h xor (h ushr 16)
+}
+
 /** Artwork for a song: a tiny game board in the song's own colours, the same every time. */
 @Composable
 fun SongArt(seed: String, size: Dp, modifier: Modifier = Modifier, corner: Dp = 14.dp) {
-    val h = seed.hashCode()
+    val h = mixHash(seed.hashCode())
     val (a, b) = artPairs[Math.floorMod(h, artPairs.size)]
     Canvas(modifier.size(size).clip(RoundedCornerShape(corner))) {
         val w = this.size.width
@@ -408,13 +432,15 @@ fun SongArt(seed: String, size: Dp, modifier: Modifier = Modifier, corner: Dp = 
 /** Up to four songs' artwork in a 2×2 grid, for a playlist. */
 @Composable
 fun MosaicArt(seeds: List<String>, size: Dp, fallback: String) {
-    if (seeds.size < 4) {
+    if (seeds.size < 2) {
         SongArt(seeds.firstOrNull() ?: fallback, size)
         return
     }
+    // Two or three songs: the playlist's own pattern fills the spare squares.
+    val cells = (seeds + listOf("$fallback#1", "$fallback#2")).take(4)
     Column(Modifier.size(size).clip(RoundedCornerShape(14.dp))) {
         for (r in 0 until 2) Row {
-            for (c in 0 until 2) SongArt(seeds[r * 2 + c], size / 2, corner = 0.dp)
+            for (c in 0 until 2) SongArt(cells[r * 2 + c], size / 2, corner = 0.dp)
         }
     }
 }

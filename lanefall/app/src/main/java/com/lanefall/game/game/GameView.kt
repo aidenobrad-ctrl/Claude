@@ -136,6 +136,7 @@ class GameView(
             val t = gameTime(ev.nanos)
             when (ev.kind) {
                 DOWN -> {
+                    // The pause button is only shown (and only takes taps) once the song has started.
                     if (renderer.pauseRect.contains(ev.x, ev.y) &&
                         (engine.state == EngineState.PLAYING || engine.state == EngineState.COUNTDOWN)
                     ) {

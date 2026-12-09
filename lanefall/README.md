@@ -12,18 +12,18 @@ An offline 4-lane falling-tile rhythm game for Android, written in Kotlin. Lanef
 
 ## Install on your phone
 
-The ready-made APK is [`release/Lanefall-1.0.3.apk`](release/Lanefall-1.0.3.apk). It needs Android 8.0 or newer and is about 1.4 MB.
+The ready-made APK is [`release/Lanefall-1.0.4.apk`](release/Lanefall-1.0.4.apk). It needs Android 8.0 or newer and is about 1.5 MB.
 
-1. On your phone, open this download link: <https://github.com/aidenobrad-ctrl/Claude/raw/ccr-f62fe833-hfvq9c/lanefall/release/Lanefall-1.0.3.apk>. Or browse to `lanefall/release/Lanefall-1.0.3.apk` on GitHub and tap **Download raw file**.
+1. On your phone, open this download link: <https://github.com/aidenobrad-ctrl/Claude/raw/ccr-f62fe833-hfvq9c/lanefall/release/Lanefall-1.0.4.apk>. Or browse to `lanefall/release/Lanefall-1.0.4.apk` on GitHub and tap **Download raw file**.
 2. Open the downloaded file from the notification or from the **Files / Downloads** app.
 3. If Android asks, allow your browser or Files app to **Install unknown apps**, then go back and tap **Install**.
 4. Open **Lanefall**. The first launch spends a few seconds (10–30 s on most phones) creating the three built-in songs.
 
 Play Protect may warn that it doesn't recognise the developer. That's because the app isn't from the Play Store. Choose **Install anyway** if you're happy to proceed.
 
-Already have an older version? Install this one the same way, over the top: your songs, scores and playlists are kept. Version 1.0.0 couldn't play any song on some phones ("Invalid audio buffer size"); 1.0.1 fixed that. In 1.0.2, Hard and Expert became faster instead of busier; songs you imported earlier get their levels rebuilt in the background the first time you open the app. 1.0.3 fixes song titles that showed in dark text.
+Already have an older version? Install this one the same way, over the top: your songs, scores and playlists are kept. Version 1.0.0 couldn't play any song on some phones ("Invalid audio buffer size"); 1.0.1 fixed that. In 1.0.2, Hard and Expert became faster instead of busier; songs you imported earlier get their levels rebuilt in the background the first time you open the app. 1.0.3 fixes song titles that showed in dark text. 1.0.4 makes taps more forgiving, makes dragging through slides worth far more than tapping them, adds vibration and new effects, and gives the whole app a new look.
 
-From a computer with USB debugging turned on: `adb install release/Lanefall-1.0.3.apk`.
+From a computer with USB debugging turned on: `adb install release/Lanefall-1.0.4.apk`.
 
 ## How to play
 
@@ -33,11 +33,30 @@ From a computer with USB debugging turned on: `adb install release/Lanefall-1.0.
    - **Tap tile** (black): tap it once. Tapped tiles turn pale and keep falling.
    - **Long tile** (tall black tile with a blue line and a ring): press the ring and keep holding until its tail passes the line. You score for each beat held, plus a bonus for holding to the end. Letting go early costs points but doesn't end the run.
    - **Double tiles** (two black tiles side by side): hit both together with two fingers.
-   - **Slide tile** (black tiles with white arrows, joined by a pale trail): touch the first one, then slide your finger across the chain without lifting.
-4. Timing is judged against the line: **Perfect** within 50 ms (3 points), **Great** within 100 ms (2 points), **Good** up to 150 ms (1 point).
-5. The run ends if a tile passes the line, or (with **Strict taps** on) if you tap an empty lane. Taps right next to a tile you just hit are forgiven. Missing a later segment of a slide only breaks your combo.
-6. Stars come at ⅓, ⅔ and the end of the song. With **Endless rounds** on, the song then loops 12% faster each round, and each round adds a crown (up to 3).
-7. After a miss, tap **Revive**: the song rewinds to about 2 s before the mistake and counts down 3, 2, 1. You can pause at any time with the button at the top.
+   - **Slide tile** (black tiles with gold arrows, joined by a trail): touch the first one, then drag your finger across the chain without lifting. A gold trail follows your finger while you drag.
+4. Timing is judged against the line: **Perfect** within 50 ms (3 points), **Great** within 100 ms (2 points), **Good** after that (1 point).
+5. You don't have to hit the middle of a tile. A tap counts for a tile if it lands on it, up to 40% of a lane's width beside it, or up to half a tile above or below it, and a tile can still be tapped until three quarters of it has passed the line.
+6. The run ends if a tile gets further past the line than that, or (with **Strict taps** on) if you tap the middle of an empty lane. Taps right after a hit in the same or the next lane are forgiven. Missing a later tile of a slide only breaks your combo.
+7. Stars come at ⅓, ⅔ and the end of the song. With **Endless rounds** on, the song then loops 12% faster each round, and each round adds a crown (up to 3).
+8. After a miss, tap **Revive**: the song rewinds to about 2 s before the mistake and counts down 3, 2, 1. Once the song has started, you can pause with the round button at the top left.
+
+### Scoring
+
+| | Points |
+|---|---|
+| Tap tile, or the first tile of a slide | Perfect 3, Great 2, Good 1 |
+| Each further slide tile, reached by dragging | Its judgement (timed generously) **+2** |
+| A whole slide in one drag | **+5** more |
+| A slide tile tapped on its own instead | 1 (counts as Good) |
+| Long tile | Its judgement, +1 per beat held, +2 for holding to the end |
+
+So a four-tile slide is worth 23 points dragged and 6 tapped. If your finger gets ahead of a slide, each tile still waits until its moment, so you still get Perfect.
+
+### Effects and vibration
+
+Each hit sends a shockwave and sparks from the tile and a beam of light up its lane: gold for Perfect, blue for Great. Slides leave a gold trail and show their bonus. Every 25 combo gets a banner; from 50 combo the board takes on a gold glow. The board pulses with the beat. A mistake shakes the screen, and clearing a song sets off confetti.
+
+With **Vibration** on, Perfect hits give a crisp click and other hits a lighter tick. Long tiles pulse while held, a finished slide gives a rising buzz, combo milestones and stars give a double knock, and a mistake gives a heavy thud. On Android 11 and later the phone's richer haptic effects are used where available. On Android 13 and later it follows the phone's media vibration setting.
 
 ### Difficulties
 
@@ -58,8 +77,8 @@ The **Scroll speed** setting scales every difficulty from 0.7× to 1.6×.
 
 - **Timing offset** (−250 to +250 ms): use a positive value if tiles reach the line before you hear the beat, as with Bluetooth headphones. **Calibrate by tapping** plays a click track and sets the offset from your taps.
 - **Revives per run**: 0, 1, 2, 3, 5, 10 or unlimited.
-- **Strict taps**: if on, a tap on an empty lane ends the run.
-- **Endless rounds** (up to 3 crowns), **Scroll speed**, **Vibrate on a miss**, **Show frame rate**.
+- **Strict taps**: if on, a tap in the middle of an empty lane ends the run. Taps just beside a tile always count for it.
+- **Endless rounds** (up to 3 crowns), **Scroll speed**, **Vibration**, **Show frame rate**.
 
 ## Import your own songs
 
@@ -90,7 +109,7 @@ You need JDK 17 or newer and the Android SDK (platform 36, build-tools 36). Then
 ```sh
 cd lanefall
 ./gradlew assembleRelease   # app/build/outputs/apk/release/app-release.apk
-./gradlew testDebugUnitTest # 26 offline JVM tests: rules engine, level generator, playlists, Spotify parsing
+./gradlew testDebugUnitTest # 37 offline JVM tests: rules engine, level generator, renderer, playlists, Spotify parsing
 ./gradlew connectedDebugAndroidTest  # on a phone/emulator: imports WAV/MP3/OGG/M4A/FLAC end to end
 LANEFALL_LIVE=1 ./gradlew testDebugUnitTest --tests '*SpotifyLiveTest'  # real Spotify pages
 ```
@@ -102,13 +121,14 @@ Release builds are signed with the key named in `lanefall/keystore.properties` (
 | Part | Files |
 |---|---|
 | Rules engine (judging, holds, slides, fails, revive, stars/crowns) | `core/GameEngine.kt`, `core/Chart.kt` |
-| Renderer on its own thread, synced to vsync, with no allocations per frame | `game/Renderer.kt`, `game/GameView.kt` |
+| Renderer on its own thread, synced to vsync, with no allocations per frame | `game/Renderer.kt`, `game/GameView.kt`, `game/Fingers.kt` |
+| Vibration | `game/Haptics.kt` |
 | Audio clock (AudioTrack timestamps) and streaming decoder | `audio/AudioPlayer.kt`, `audio/AudioDecoder.kt` |
 | Level generator | `gen/AudioAnalyzer.kt`, `gen/ChartBuilder.kt`, `gen/Fft.kt` |
 | Built-in songs (synthesized) | `gen/Synth.kt`, `gen/BuiltinSongs.kt` |
 | Library, playlists, scores, settings (JSON in app storage) | `data/` |
 | Spotify link reading and local matching | `spotify/` |
-| Compose screens | `ui/`, `MainActivity.kt` |
+| Compose screens and the design system (colours, type, glass cards, buttons, song artwork) | `ui/Theme.kt`, `ui/Common.kt`, `ui/`, `MainActivity.kt` |
 
 To keep latency low:
 - Touches are read with their hardware timestamps, so a tap is judged by when your finger landed, not when the frame drew.

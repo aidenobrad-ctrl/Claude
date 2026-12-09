@@ -14,12 +14,14 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -150,80 +152,93 @@ fun SpotifyScreen(repo: Repository, lib: Library, shared: MutableState<String?>)
         fetch(s)
     }
 
-    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = Lf.l, end = Lf.l, bottom = Lf.xxl)) {
         item {
-            Text("Spotify", Modifier.padding(top = 18.dp), fontSize = 28.sp, fontWeight = FontWeight.Black, color = Palette.cyan)
-            Text(
-                "Paste a track, album or playlist link. Lanefall reads only the song titles and artists, then finds " +
-                    "those songs among the audio files on your phone. Nothing is downloaded or recorded from Spotify.",
-                color = Palette.dim, fontSize = 13.sp,
-            )
-            Spacer(Modifier.height(10.dp))
-            OutlinedTextField(
-                link, { link = it }, Modifier.fillMaxWidth(),
-                placeholder = { Text("https://open.spotify.com/playlist/…") }, singleLine = true,
-            )
-            Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilledTonalButton(onClick = {
-                    val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                    val t = cm.primaryClip?.getItemAt(0)?.coerceToText(ctx)?.toString()
-                    if (t.isNullOrBlank()) Toast.makeText(ctx, "Clipboard is empty", Toast.LENGTH_SHORT).show() else link = t
-                }) { Text("Paste") }
-                Button(
-                    onClick = { fetch(link) }, enabled = !loading && link.isNotBlank(),
-                    colors = ButtonDefaults.buttonColors(containerColor = Palette.cyan, contentColor = Color(0xFF00202A)),
-                ) { Text(if (loading) "Reading…" else "Get songs") }
-                if (loading) CircularProgressIndicator(Modifier.padding(start = 4.dp).height(28.dp).width(28.dp), strokeWidth = 3.dp)
+            ScreenHeader("Spotify", subtitle = "Bring in a list by title and artist", overline = "Link a list")
+            GlassCard(Modifier.fillMaxWidth()) {
+                Text(
+                    "Paste a track, album or playlist link. Lanefall reads only the song titles and artists, then finds " +
+                        "those songs among the audio files on your phone. Nothing is downloaded or recorded from Spotify.",
+                    style = Lf.small, color = Palette.dim,
+                )
+                Spacer(Modifier.height(Lf.m))
+                LfTextField(link, { link = it }, "https://open.spotify.com/playlist/…", leading = LfIcons.Link)
+                Row(Modifier.padding(top = Lf.m), horizontalArrangement = Arrangement.spacedBy(Lf.s), verticalAlignment = Alignment.CenterVertically) {
+                    GhostButton("Paste", {
+                        val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                        val t = cm.primaryClip?.getItemAt(0)?.coerceToText(ctx)?.toString()
+                        if (t.isNullOrBlank()) Toast.makeText(ctx, "Clipboard is empty", Toast.LENGTH_SHORT).show() else link = t
+                    }, height = 48.dp)
+                    GradientButton(if (loading) "Reading…" else "Get songs", { fetch(link) }, Modifier.weight(1f), enabled = !loading && link.isNotBlank(), height = 48.dp)
+                    if (loading) CircularProgressIndicator(Modifier.size(26.dp), color = Palette.cyan, strokeWidth = 3.dp)
+                }
+                error?.let { Text(it, style = Lf.small, color = Palette.red, modifier = Modifier.padding(top = Lf.s)) }
             }
-            error?.let { Text(it, color = Palette.red, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp)) }
         }
         val l = list
         if (l != null) {
             item {
-                Spacer(Modifier.height(14.dp))
-                Text(l.name, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                Text(
-                    "${l.kind.name.lowercase().replaceFirstChar { it.uppercase() }}${if (l.owner.isNotBlank()) " · ${l.owner}" else ""} · ${l.tracks.size} songs",
-                    color = Palette.dim, fontSize = 13.sp,
-                )
-                if (l.kind == SpotifyKind.PLAYLIST && l.tracks.size >= 100) {
-                    Text("Spotify's public page lists only the first 100 songs of a playlist.", color = Palette.amber, fontSize = 12.sp)
-                }
-                Spacer(Modifier.height(8.dp))
-                if (pool == null) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = {
-                            if (ContextCompat.checkSelfPermission(ctx, audioPermission) == PackageManager.PERMISSION_GRANTED) scanStore()
-                            else permLauncher.launch(audioPermission)
-                        }, enabled = !scanning) { Text(if (scanning) "Searching…" else "Find on my phone") }
-                        FilledTonalButton(onClick = { treeLauncher.launch(null) }, enabled = !scanning) { Text("Pick a folder") }
+                Spacer(Modifier.height(Lf.l))
+                GlassCard(Modifier.fillMaxWidth()) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        SongArt("spotify:" + l.name, 64.dp)
+                        Spacer(Modifier.width(Lf.m))
+                        Column(Modifier.weight(1f)) {
+                            Text(l.kind.name, style = Lf.overline, color = Palette.cyan)
+                            Text(l.name, style = Lf.title, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Text(
+                                "${if (l.owner.isNotBlank()) "${l.owner}  ·  " else ""}${l.tracks.size} songs",
+                                style = Lf.small, color = Palette.dim,
+                            )
+                        }
                     }
-                } else {
-                    val found = matches.count { it != null }
-                    Text("Found $found of ${l.tracks.size} on this phone (${pool!!.size} files checked). Tap a song to change its match.", color = Palette.dim, fontSize = 13.sp)
+                    if (l.kind == SpotifyKind.PLAYLIST && l.tracks.size >= 100) {
+                        Text("Spotify's public page lists only the first 100 songs of a playlist.", style = Lf.small, color = Palette.amber, modifier = Modifier.padding(top = Lf.s))
+                    }
+                    Spacer(Modifier.height(Lf.m))
+                    if (pool == null) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(Lf.s)) {
+                            GradientButton(if (scanning) "Searching…" else "Find on my phone", {
+                                if (ContextCompat.checkSelfPermission(ctx, audioPermission) == PackageManager.PERMISSION_GRANTED) scanStore()
+                                else permLauncher.launch(audioPermission)
+                            }, Modifier.weight(1f), enabled = !scanning, height = 48.dp)
+                            GhostButton("Pick a folder", { treeLauncher.launch(null) }, enabled = !scanning, height = 48.dp)
+                        }
+                    } else {
+                        val found = matches.count { it != null }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("$found", style = Lf.number.copy(fontSize = Lf.title.fontSize), color = Palette.mint)
+                            Text(" of ${l.tracks.size} found", style = Lf.headline)
+                        }
+                        Text("${pool!!.size} files checked. Tap a song to change its match.", style = Lf.small, color = Palette.dim)
+                    }
                 }
+                SectionTitle("Songs")
             }
             itemsIndexed(l.tracks) { i, t ->
                 val m = matches.getOrNull(i)
-                Row(
-                    Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(12.dp)).background(Palette.card)
-                        .clickable(enabled = pool != null) { editing = i }.padding(10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                GlassCard(
+                    Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                    onClick = if (pool != null) ({ editing = i }) else null,
+                    padding = PaddingValues(Lf.m),
                 ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(t.title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                        Text(t.artistLine, color = Palette.dim, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 12.sp)
-                        if (pool != null) {
-                            val (label, color) = when {
-                                m == null -> "Not found on this phone" to Palette.red
-                                m.audio.librarySongId != null -> "Already in Lanefall" to Palette.cyan
-                                else -> "→ ${m.audio.fileName}" to if (m.score >= LocalMatcher.CONFIDENT) Palette.cyan else Palette.amber
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(t.title, style = Lf.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(t.artistLine, style = Lf.small, color = Palette.dim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            if (pool != null && m != null && m.audio.librarySongId == null) {
+                                Text("→ ${m.audio.fileName}", style = Lf.small, color = Palette.faint, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
-                            Text(label, color = color, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
-                    }
-                    if (m != null && m.audio.librarySongId == null) {
-                        Text("${(m.score * 100).toInt()}%", color = Palette.dim, fontSize = 11.sp)
+                        if (pool != null) {
+                            Spacer(Modifier.width(Lf.s))
+                            when {
+                                m == null -> Pill("Not found", Palette.red)
+                                m.audio.librarySongId != null -> Pill("In Lanefall", Palette.cyan)
+                                m.score >= LocalMatcher.CONFIDENT -> Pill("${(m.score * 100).toInt()}% match", Palette.mint)
+                                else -> Pill("${(m.score * 100).toInt()}% match", Palette.amber)
+                            }
+                        }
                     }
                 }
             }
@@ -232,10 +247,12 @@ fun SpotifyScreen(repo: Repository, lib: Library, shared: MutableState<String?>)
                 Spacer(Modifier.height(10.dp))
                 if (l.kind != SpotifyKind.TRACK) Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(makePlaylist, { makePlaylist = it })
-                    Text("Make a playlist called \"${l.name}\"")
+                    Text("Make a playlist called \"${l.name}\"", style = Lf.body)
                 }
-                Button(
-                    onClick = {
+                Spacer(Modifier.height(Lf.s))
+                GradientButton(
+                    if (importing) "Importing…" else "Import ${chosen.size} songs",
+                    {
                         importing = true
                         repo.importSpotify(chosen, if (makePlaylist && l.kind != SpotifyKind.TRACK) l.name else null) { n ->
                             android.os.Handler(android.os.Looper.getMainLooper()).post {
@@ -245,10 +262,11 @@ fun SpotifyScreen(repo: Repository, lib: Library, shared: MutableState<String?>)
                         }
                         Toast.makeText(ctx, "Importing… progress shows on the Songs tab", Toast.LENGTH_SHORT).show()
                     },
+                    Modifier.fillMaxWidth(),
+                    icon = LfIcons.Import,
                     enabled = chosen.isNotEmpty() && !importing,
-                    modifier = Modifier.fillMaxWidth().height(50.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Palette.cyan, contentColor = Color(0xFF00202A)),
-                ) { Text(if (importing) "Importing…" else "Import ${chosen.size} songs", fontWeight = FontWeight.Bold) }
+                    height = 54.dp,
+                )
                 Spacer(Modifier.height(30.dp))
             }
         }
@@ -262,7 +280,7 @@ fun SpotifyScreen(repo: Repository, lib: Library, shared: MutableState<String?>)
         val options = remember(i, p) { LocalMatcher.candidates(t, p, limit = 6, floor = 0.3) }
         AlertDialog(
             onDismissRequest = { editing = -1 },
-            title = { Text(t.title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+            title = { Text(t.title, style = Lf.title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
             text = {
                 Column {
                     Text(t.artistLine, color = Palette.dim, fontSize = 13.sp)
@@ -284,6 +302,7 @@ fun SpotifyScreen(repo: Repository, lib: Library, shared: MutableState<String?>)
                 TextButton(onClick = { if (i < matches.size) matches[i] = null; editing = -1 }) { Text("Don't import") }
             },
             containerColor = Palette.panel,
+            shape = Lf.dialogShape,
         )
     }
 }

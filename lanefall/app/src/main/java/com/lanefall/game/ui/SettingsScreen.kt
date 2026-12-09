@@ -3,11 +3,15 @@ package com.lanefall.game.ui
 import android.annotation.SuppressLint
 import android.os.Build
 import android.view.MotionEvent
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,6 +19,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -46,6 +52,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInteropFilter
 import androidx.compose.ui.text.font.FontWeight
@@ -64,96 +72,136 @@ import kotlin.math.roundToInt
 @Composable
 fun SettingsScreen(repo: Repository, s: Settings, onCalibrate: () -> Unit) {
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Lf.l),
     ) {
-        Text("Settings", Modifier.padding(top = 18.dp), fontSize = 28.sp, fontWeight = FontWeight.Black, color = Palette.cyan)
+        ScreenHeader("Settings", subtitle = "Everything is saved on this phone", overline = "Preferences")
 
         SectionTitle("Timing")
-        Card {
+        Group {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Audio offset", fontWeight = FontWeight.SemiBold)
-                    Text("Raise it if tiles reach the line before you hear the note.", color = Palette.dim, fontSize = 12.sp)
+                    Text("Audio offset", style = Lf.headline)
+                    Text("Raise it if tiles reach the line before you hear the note.", style = Lf.small, color = Palette.dim)
                 }
-                Text("${if (s.offsetMs > 0) "+" else ""}${s.offsetMs} ms", color = Palette.cyan, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.width(Lf.m))
+                ValueBadge("${if (s.offsetMs > 0) "+" else ""}${s.offsetMs} ms")
             }
             Slider(
                 value = s.offsetMs.toFloat(),
                 onValueChange = { v -> repo.updateSettings { it.copy(offsetMs = (v / 5).roundToInt() * 5) } },
                 valueRange = -250f..250f,
+                colors = lfSliderColors(),
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilledTonalButton(onClick = onCalibrate) { Icon(LfIcons.Gauge, null); Text("  Calibrate by tapping") }
-                FilledTonalButton(onClick = { repo.updateSettings { it.copy(offsetMs = 0) } }) { Text("Reset") }
+            Row(horizontalArrangement = Arrangement.spacedBy(Lf.s)) {
+                GradientButton("Calibrate by tapping", onCalibrate, Modifier.weight(1f), icon = LfIcons.Gauge, height = 46.dp)
+                GhostButton("Reset", { repo.updateSettings { it.copy(offsetMs = 0) } }, height = 46.dp)
             }
         }
 
         SectionTitle("Revives")
-        Card {
-            Text("Revives per run", fontWeight = FontWeight.SemiBold)
-            Text("After a miss you can continue from 2 seconds before it, after a 3-second countdown. Free, no ads.", color = Palette.dim, fontSize = 12.sp)
-            Spacer(Modifier.height(8.dp))
+        Group {
+            Text("Revives per run", style = Lf.headline)
+            Text("After a miss, carry on from 2 seconds before it after a 3-second countdown. Free, no ads.", style = Lf.small, color = Palette.dim)
+            Spacer(Modifier.height(Lf.m))
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 for (v in listOf(0, 1, 2, 3, 5, 10, -1)) {
-                    val on = s.reviveLimit == v
-                    Text(
-                        if (v < 0) "∞" else v.toString(),
-                        Modifier.weight(1f).clip(RoundedCornerShape(10.dp))
-                            .background(if (on) Palette.cyan.copy(alpha = 0.22f) else Palette.panelHigh)
-                            .clickable { repo.updateSettings { it.copy(reviveLimit = v) } }
-                            .padding(vertical = 9.dp),
-                        color = if (on) Palette.cyan else Palette.text,
-                        textAlign = TextAlign.Center,
-                        fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,
-                    )
+                    GlassChip(if (v < 0) "∞" else v.toString(), s.reviveLimit == v, Palette.cyan, { repo.updateSettings { it.copy(reviveLimit = v) } }, Modifier.weight(1f))
                 }
             }
         }
 
         SectionTitle("Gameplay")
-        Card {
-            Toggle("Strict taps", "Tapping an empty lane ends the run, like the classic game.", s.strict) { v -> repo.updateSettings { it.copy(strict = v) } }
+        Group {
+            Toggle("Strict taps", "Tapping an empty lane ends the run, like the classic game. Taps just beside a tile always count.", s.strict) { v -> repo.updateSettings { it.copy(strict = v) } }
+            Hairline(Modifier.padding(vertical = Lf.s))
             Toggle("Endless rounds", "After you clear a song it repeats faster; each extra round earns a crown (up to 3).", s.endless) { v -> repo.updateSettings { it.copy(endless = v) } }
-            Text("Scroll speed  ×${"%.2f".format(s.speed)}", fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
+            Hairline(Modifier.padding(vertical = Lf.s))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Scroll speed", style = Lf.headline)
+                    Text("On top of each difficulty's own speed.", style = Lf.small, color = Palette.dim)
+                }
+                ValueBadge("×${"%.2f".format(s.speed)}")
+            }
             Slider(
                 value = s.speed,
                 onValueChange = { v -> repo.updateSettings { it.copy(speed = (v * 20).roundToInt() / 20f) } },
                 valueRange = 0.7f..1.6f,
+                colors = lfSliderColors(),
             )
-            Toggle("Vibrate on a miss", null, s.haptics) { v -> repo.updateSettings { it.copy(haptics = v) } }
+        }
+
+        SectionTitle("Feel")
+        Group {
+            Toggle("Vibration", "A click for each hit, pulses while holding, a buzz for finished slides and combos, a thud for a mistake.", s.haptics) { v -> repo.updateSettings { it.copy(haptics = v) } }
+            Hairline(Modifier.padding(vertical = Lf.s))
             Toggle("Show frame rate", null, s.showFps) { v -> repo.updateSettings { it.copy(showFps = v) } }
         }
 
+        SectionTitle("Scoring")
+        Group {
+            ScoreLine("Perfect · Great · Good", "3 · 2 · 1")
+            ScoreLine("Slide tile reached by dragging", "+2")
+            ScoreLine("Whole slide in one drag", "+5")
+            ScoreLine("Slide tile tapped on its own", "1")
+            ScoreLine("Long tile, per beat held", "+1")
+            ScoreLine("Long tile held to the end", "+2")
+        }
+
         SectionTitle("About")
-        Card {
-            Text("Lanefall ${BuildConfig.VERSION_NAME}", fontWeight = FontWeight.SemiBold)
+        Group {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                SongArt("lanefall", 48.dp, corner = 12.dp)
+                Spacer(Modifier.width(Lf.m))
+                Column {
+                    Text("Lanefall", style = Lf.headline)
+                    Text("Version ${BuildConfig.VERSION_NAME}", style = Lf.small, color = Palette.dim)
+                }
+            }
+            Spacer(Modifier.height(Lf.s))
             Text(
                 "Works offline. Songs, levels, scores and playlists are saved on this phone only. " +
                     "The internet is used only when you paste a Spotify link, to read song titles and artists. " +
                     "No audio is ever downloaded from Spotify, and there are no ads or purchases.",
-                color = Palette.dim, fontSize = 12.sp,
+                style = Lf.small, color = Palette.dim,
             )
         }
-        Spacer(Modifier.height(30.dp))
+        Spacer(Modifier.height(Lf.xxl))
     }
 }
 
 @Composable
-private fun Card(content: @Composable () -> Unit) {
-    Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Palette.card).padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
-    ) { content() }
+private fun Group(content: @Composable ColumnScope.() -> Unit) {
+    GlassCard(Modifier.fillMaxWidth(), content = content)
+}
+
+@Composable
+private fun ValueBadge(text: String) {
+    Text(
+        text,
+        Modifier.clip(CircleShape).background(Palette.cyan.copy(alpha = 0.14f)).padding(horizontal = 12.dp, vertical = 6.dp),
+        style = Lf.number.copy(fontSize = Lf.label.fontSize),
+        color = Palette.cyan,
+    )
+}
+
+@Composable
+private fun ScoreLine(what: String, points: String) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(what, style = Lf.small, color = Palette.dim, modifier = Modifier.weight(1f))
+        Text(points, style = Lf.number.copy(fontSize = Lf.label.fontSize), color = Palette.gold)
+    }
 }
 
 @Composable
 private fun Toggle(title: String, sub: String?, value: Boolean, onChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth().clickable { onChange(!value) }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { onChange(!value) }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text(title, fontWeight = FontWeight.SemiBold)
-            if (sub != null) Text(sub, color = Palette.dim, fontSize = 12.sp)
+            Text(title, style = Lf.headline)
+            if (sub != null) Text(sub, style = Lf.small, color = Palette.dim)
         }
-        Switch(value, onChange)
+        Spacer(Modifier.width(Lf.m))
+        LfSwitch(value, onChange)
     }
 }
 
@@ -185,67 +233,70 @@ fun CalibrationScreen(repo: Repository, onDone: () -> Unit) {
         player.stop()
     }
 
-    Scaffold(
-        containerColor = Color.Transparent,
-        contentColor = Palette.text,
-        topBar = {
-            TopAppBar(
-                title = { Text("Calibrate timing") },
-                navigationIcon = { IconButton(onClick = onDone) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
-            )
-        },
-    ) { pad ->
-        Column(
-            Modifier.padding(pad).padding(16.dp).fillMaxSize(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Text(
-                "Use the headphones or speaker you play with. Press Start, then tap the pad on every click you hear " +
-                    "(${Calibration.CLICKS} clicks). Listen, don't watch.",
-                color = Palette.dim, textAlign = TextAlign.Center, fontSize = 14.sp,
-            )
-            Text(
-                if (running) "Click ${beat + 1} / ${Calibration.CLICKS} · ${taps.size} taps" else "${taps.size} taps",
-                color = Palette.text,
-            )
-            Box(
-                Modifier
-                    .size(230.dp)
-                    .clip(CircleShape)
-                    .background(if (running) Palette.panelHigh else Palette.panel)
-                    .pointerInteropFilter { ev ->
-                        if (ev.actionMasked == MotionEvent.ACTION_DOWN || ev.actionMasked == MotionEvent.ACTION_POINTER_DOWN) {
-                            if (running) {
-                                val nanos = if (Build.VERSION.SDK_INT >= 34) ev.eventTimeNanos else ev.eventTime * 1_000_000L
-                                taps.add(player.songTime(nanos))
-                            }
+    val pulse by animateFloatAsState(if (running && beat >= 0 && beat % 2 == 0) 1f else 0f, tween(120), label = "pulse")
+    Column(
+        Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = Lf.l),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Row(Modifier.fillMaxWidth().padding(top = Lf.s), verticalAlignment = Alignment.CenterVertically) {
+            RoundButton(Icons.AutoMirrored.Filled.ArrowBack, "Back", onDone, size = 42.dp)
+        }
+        ScreenHeader("Calibrate", subtitle = "Find your phone's audio delay", overline = "Timing")
+        Text(
+            "Use the headphones or speaker you play with. Press Start, then tap the pad on every click you hear " +
+                "(${Calibration.CLICKS} clicks). Listen, don't watch.",
+            style = Lf.body, color = Palette.dim, textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(Lf.xl))
+        Text(
+            if (running) "CLICK ${beat + 1} / ${Calibration.CLICKS}  ·  ${taps.size} TAPS" else "${taps.size} TAPS",
+            style = Lf.overline, color = Palette.cyan,
+        )
+        Spacer(Modifier.height(Lf.m))
+        Box(
+            Modifier
+                .size(240.dp)
+                .scale(1f + 0.04f * pulse)
+                .clip(CircleShape)
+                .background(if (running) Palette.brand else Brush.linearGradient(listOf(Palette.card, Palette.cardHigh)))
+                .border(2.dp, if (running) Color.White.copy(alpha = 0.5f) else Palette.stroke, CircleShape)
+                .pointerInteropFilter { ev ->
+                    if (ev.actionMasked == MotionEvent.ACTION_DOWN || ev.actionMasked == MotionEvent.ACTION_POINTER_DOWN) {
+                        if (running) {
+                            val nanos = if (Build.VERSION.SDK_INT >= 34) ev.eventTimeNanos else ev.eventTime * 1_000_000L
+                            taps.add(player.songTime(nanos))
                         }
-                        true
-                    },
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(if (running) "TAP" else "Pad", color = if (running) Palette.cyan else Palette.dim, fontSize = 28.sp, fontWeight = FontWeight.Black)
-            }
-            Button(
-                onClick = {
-                    taps.clear()
-                    player.playFrom(0.0)
-                    running = true
+                    }
+                    true
                 },
-                enabled = !running,
-                colors = ButtonDefaults.buttonColors(containerColor = Palette.cyan, contentColor = Color(0xFF00202A)),
-            ) { Text(if (taps.isEmpty()) "Start" else "Try again") }
-            if (!running && taps.isNotEmpty()) {
-                if (result == null) {
-                    Text("Not enough steady taps to measure. Try again and tap on each click.", color = Palette.amber, textAlign = TextAlign.Center)
-                } else {
-                    Text("Measured offset: ${if (result > 0) "+" else ""}$result ms", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Palette.cyan)
-                    Button(onClick = {
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(if (running) "TAP" else "PAD", style = Lf.display, color = if (running) Palette.onBrand else Palette.faint)
+        }
+        Spacer(Modifier.height(Lf.xl))
+        GradientButton(
+            if (taps.isEmpty()) "Start" else "Try again",
+            {
+                taps.clear()
+                player.playFrom(0.0)
+                running = true
+            },
+            Modifier.fillMaxWidth(0.7f),
+            enabled = !running,
+        )
+        if (!running && taps.isNotEmpty()) {
+            Spacer(Modifier.height(Lf.l))
+            if (result == null) {
+                Text("Not enough steady taps to measure. Try again and tap on each click.", style = Lf.body, color = Palette.amber, textAlign = TextAlign.Center)
+            } else {
+                GlassCard(Modifier.fillMaxWidth(), highlight = Palette.cyan) {
+                    Text("MEASURED OFFSET", style = Lf.overline, color = Palette.cyan)
+                    Text("${if (result > 0) "+" else ""}$result ms", style = Lf.number.copy(fontSize = Lf.display.fontSize))
+                    Spacer(Modifier.height(Lf.s))
+                    GradientButton("Use this offset", {
                         repo.updateSettings { it.copy(offsetMs = result.coerceIn(-250, 250)) }
                         onDone()
-                    }) { Text("Use this offset") }
+                    }, Modifier.fillMaxWidth(), height = 46.dp)
                 }
             }
         }

@@ -79,7 +79,7 @@ class GameEngineTest {
         val (e, r) = started(chart(NoteSpec(3.0, 0), NoteSpec(5.0, 1), NoteSpec(5.5, 3)))
         run(e, e.startTime, 3.0)
         e.pointerDown(1, 0, 3.0, 3.0)
-        run(e, 3.0, 5.0 + Timing.LATE + 0.02)
+        run(e, 3.0, 5.0 + e.lateWindow + 0.02)
         assertEquals(EngineState.FAILED, e.state)
         assertEquals(1, r.fails)
         assertEquals(1, e.failNote!!.lane)
@@ -215,8 +215,12 @@ class GameEngineTest {
         e.pointerDown(1, 3, 3.0, 3.0)
         run(e, 3.0, 3.35)
         e.pointerMove(1, 1, 3.35) // jumped straight from lane 3 to lane 1
+        // The tile at 3.4 is collected when it comes due, not before.
+        assertEquals(GameNote.PENDING, e.notes[2].state)
+        run(e, 3.35, 3.41)
         assertTrue(e.notes.take(3).all { it.state == GameNote.HIT })
-        e.pointerUp(1, 3.4)
+        assertEquals(Judgement.PERFECT, e.notes[2].judgement)
+        e.pointerUp(1, 3.41)
         run(e, 3.4, 5.0)
         e.pointerDown(2, 0, 5.0, 5.0)
         e.pointerUp(2, 5.05)
@@ -258,6 +262,127 @@ class GameEngineTest {
         assertEquals(2.5 - Timing.PAUSE_COUNTDOWN, r.plays.last(), 1e-9)
         e.pointerDown(1, 1, 0.0, 0.0) // taps during the countdown are ignored
         assertEquals(GameNote.PENDING, e.notes[0].state)
+    }
+
+    @Test
+    fun tapJustBesideATileHitsItInsteadOfFailing() {
+        val (e, _) = started(chart(NoteSpec(3.0, 1), NoteSpec(4.0, 1), NoteSpec(5.0, 2)))
+        run(e, e.startTime, 3.0)
+        // Finger in lane 2, but only 0.3 of a lane past the tile in lane 1.
+        e.pointerDown(1, 2, 3.0, 3.0, laneX = 2.3)
+        assertEquals(EngineState.PLAYING, e.state)
+        assertEquals(GameNote.HIT, e.notes[0].state)
+        // From the left side too: finger in lane 0 near lane 1.
+        run(e, 3.0, 4.0)
+        e.pointerDown(2, 0, 4.0, 4.0, laneX = 0.75)
+        assertEquals(GameNote.HIT, e.notes[1].state)
+        // The middle of an empty lane is still a mistake.
+        run(e, 4.0, 4.6)
+        e.pointerDown(3, 0, 4.6, 4.6, laneX = 0.5)
+        assertEquals(EngineState.FAILED, e.state)
+    }
+
+    @Test
+    fun tapJustAboveOrBelowAFarTileHitsIt() {
+        val (e, _) = started(chart(NoteSpec(3.0, 2), NoteSpec(4.0, 2)))
+        e.tileTime = 0.3
+        run(e, e.startTime, 2.2)
+        // 0.8 s early, and the finger is a third of a tile below it.
+        e.pointerDown(1, 2, 2.2, 3.0 - 0.1)
+        assertEquals(GameNote.HIT, e.notes[0].state)
+        // ...or a third of a tile above it.
+        e.pointerDown(2, 2, 2.3, 4.0 + 0.3 + 0.1)
+        assertEquals(GameNote.HIT, e.notes[1].state)
+        assertEquals(EngineState.PLAYING, e.state)
+    }
+
+    @Test
+    fun tileStillOnScreenPastTheLineCanBeTapped() {
+        val (e, _) = started(chart(NoteSpec(3.0, 0), NoteSpec(5.0, 0)))
+        e.tileTime = 0.4
+        assertEquals(0.3, e.lateWindow, 1e-9)
+        run(e, e.startTime, 3.25)
+        assertEquals(EngineState.PLAYING, e.state)
+        e.pointerDown(1, 0, 3.25, 3.25)
+        assertEquals(Judgement.GOOD, e.notes[0].judgement)
+        run(e, 3.25, 5.0 + 0.29)
+        assertEquals(EngineState.PLAYING, e.state)
+        run(e, 5.29, 5.32)
+        assertEquals(EngineState.FAILED, e.state)
+    }
+
+    private fun slideChart() = chart(
+        NoteSpec(3.0, 0, NoteType.SLIDE, 3.0, 1, 0),
+        NoteSpec(3.25, 1, NoteType.SLIDE, 3.25, 1, 1),
+        NoteSpec(3.5, 2, NoteType.SLIDE, 3.5, 1, 2),
+        NoteSpec(3.75, 3, NoteType.SLIDE, 3.75, 1, 3),
+        NoteSpec(6.0, 1),
+    )
+
+    @Test
+    fun draggingASlideScoresFarMoreThanTappingIt() {
+        val (dragger, _) = started(slideChart())
+        run(dragger, dragger.startTime, 3.0)
+        dragger.pointerDown(1, 0, 3.0, 3.0)
+        for ((k, t) in listOf(3.25, 3.5, 3.75).withIndex()) {
+            run(dragger, t - 0.25, t)
+            dragger.pointerMove(1, k + 1, t)
+        }
+        dragger.pointerUp(1, 3.8)
+        assertTrue(dragger.notes.take(4).all { it.judgement == Judgement.PERFECT })
+        assertTrue(dragger.fx.any { it.kind == com.lanefall.game.core.FxEvent.SLIDE_DONE })
+        val dragged = 3 + 3 * (3 + Timing.DRAG_BONUS) + Timing.SLIDE_COMPLETE_BONUS
+        assertEquals(dragged, dragger.score)
+
+        val (tapper, _) = started(slideChart())
+        run(tapper, tapper.startTime, 3.0)
+        for ((k, t) in listOf(3.0, 3.25, 3.5, 3.75).withIndex()) {
+            run(tapper, t - 0.25, t)
+            tapper.pointerDown(10 + k, k, t, t)
+            tapper.pointerUp(10 + k, t + 0.05)
+        }
+        assertEquals(EngineState.PLAYING, tapper.state)
+        assertTrue(tapper.notes.take(4).all { it.state == GameNote.HIT })
+        assertEquals(3 + 3 * Timing.TAPPED_SEGMENT_POINTS, tapper.score)
+        assertTrue(dragged >= tapper.score * 3)
+    }
+
+    @Test
+    fun fingerThatRacesAheadStillScoresPerfectOnEachSlideTile() {
+        val (e, _) = started(slideChart())
+        run(e, e.startTime, 3.0)
+        e.pointerDown(1, 0, 3.0, 3.0)
+        e.pointerMove(1, 3, 3.05) // swept to the last lane straight away
+        run(e, 3.05, 3.8)
+        assertTrue(e.notes.take(4).all { it.state == GameNote.HIT && it.judgement == Judgement.PERFECT })
+        assertTrue(e.notes.drop(1).take(3).all { it.dragged })
+    }
+
+    @Test
+    fun quickSwipeThatLiftsEarlyStillCollectsTheSlide() {
+        val (e, _) = started(slideChart())
+        run(e, e.startTime, 3.0)
+        e.pointerDown(1, 0, 3.0, 3.0)
+        e.pointerMove(1, 3, 3.1)
+        e.pointerUp(1, 3.5) // the last tile (3.75) is within reach of the release
+        assertTrue(e.notes.take(4).all { it.state == GameNote.HIT })
+        run(e, 3.5, 5.0)
+        assertEquals(EngineState.PLAYING, e.state)
+        assertEquals(4, e.combo)
+    }
+
+    @Test
+    fun comboMilestonesAreAnnounced() {
+        val notes = (0 until 30).map { NoteSpec(3.0 + it * 0.5, it % 4) }.toTypedArray()
+        val (e, _) = started(chart(*notes))
+        val seen = ArrayList<Int>()
+        for (n in e.notes) {
+            run(e, n.t - 0.5, n.t)
+            e.pointerDown(n.index + 1, n.lane, n.t, n.t)
+            e.fx.filter { it.kind == com.lanefall.game.core.FxEvent.COMBO }.forEach { seen.add(it.value) }
+            e.fx.clear()
+        }
+        assertEquals(listOf(25), seen)
     }
 
     /** Plays every built-in chart perfectly through the engine. */

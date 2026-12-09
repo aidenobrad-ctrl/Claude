@@ -7,7 +7,6 @@ import android.os.HandlerThread
 import android.os.Process
 import android.util.Log
 import android.view.Choreographer
-import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.Surface
 import android.view.SurfaceHolder
@@ -20,6 +19,7 @@ import com.lanefall.game.core.LANES
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import kotlin.math.ceil
 import kotlin.math.min
 
 /**
@@ -45,7 +45,12 @@ class GameView(
     @Volatile var offsetSec = 0.0
     @Volatile var showFps = false
     @Volatile var haptics = true
+        set(v) { field = v; buzz.enabled = v }
     @Volatile var endless = true
+
+    private val buzz = Haptics(context)
+    private val fingers = Fingers()
+    private var lastCountdown = 0
 
     private val renderer = Renderer(resources.displayMetrics.density)
     private val inputs = ConcurrentLinkedQueue<Input>()
@@ -74,12 +79,7 @@ class GameView(
             override fun stopAudio() = player.stop()
             override fun onFail() {
                 failSince = System.nanoTime()
-                post {
-                    if (haptics) performHapticFeedback(
-                        if (Build.VERSION.SDK_INT >= 30) HapticFeedbackConstants.REJECT else HapticFeedbackConstants.LONG_PRESS,
-                    )
-                    host.onFailed()
-                }
+                post { host.onFailed() }
             }
             override fun onRoundClear(round: Int) {
                 if (endless) {
@@ -127,6 +127,9 @@ class GameView(
 
     private fun laneOf(x: Float) = (x / renderer.laneW).toInt().coerceIn(0, LANES - 1)
 
+    /** Releases the vibration thread; call when the activity is destroyed. */
+    fun release() = buzz.release()
+
     private fun processInputs() {
         while (true) {
             val ev = inputs.poll() ?: break
@@ -143,10 +146,12 @@ class GameView(
                     pointerLane[ev.id] = lane
                     val disp = engine.displayTime(t)
                     val touchT = disp + (renderer.hitY - ev.y) / renderer.pps(engine)
-                    engine.pointerDown(ev.id, lane, t, touchT)
+                    engine.pointerDown(ev.id, lane, t, touchT, (ev.x / renderer.laneW).toDouble())
+                    fingers.down(ev.id, ev.x, ev.y)
                 }
                 MOVE -> {
                     if (!pointerLane.containsKey(ev.id)) continue
+                    fingers.move(ev.id, ev.x, ev.y)
                     val lane = laneOf(ev.x)
                     if (pointerLane[ev.id] != lane) {
                         pointerLane[ev.id] = lane
@@ -156,17 +161,20 @@ class GameView(
                 UP -> {
                     pointerLane.remove(ev.id)
                     engine.pointerUp(ev.id, t)
+                    fingers.up(ev.id)
                 }
             }
         }
         pressed.fill(false)
         for (l in pointerLane.values) pressed[l] = true
+        fingers.markSliding(engine)
     }
 
     private fun pauseNow() {
         if (engine.state != EngineState.PLAYING && engine.state != EngineState.COUNTDOWN) return
         engine.pause(gameTime(System.nanoTime()))
         pointerLane.clear()
+        fingers.clear()
         post { host.onPausedByPlayer() }
     }
 
@@ -211,8 +219,18 @@ class GameView(
             if (engine.state == EngineState.ROUND_CLEAR) engine.nextRound()
         }
         if (engine.state != lastState) {
-            if (engine.state != EngineState.PLAYING) { pointerLane.clear() }
+            if (engine.state != EngineState.PLAYING) { pointerLane.clear(); fingers.clear() }
             lastState = engine.state
+        }
+        // Vibrations for this frame's hits, slides, combos and mistakes.
+        if (haptics) {
+            val fx = engine.fx
+            for (i in 0 until fx.size) buzz.onFx(fx[i])
+            val cd = ceil(engine.countdownLeft(t)).toInt()
+            if (cd != lastCountdown) {
+                if (cd in 1..3) buzz.countdownTick() else if (cd == 0 && engine.state == EngineState.PLAYING) buzz.countdownGo()
+                lastCountdown = cd
+            }
         }
 
         // Draw slightly ahead to make up for the time a frame takes to reach the screen.
@@ -227,7 +245,7 @@ class GameView(
 
         val canvas = try { holder.lockHardwareCanvas() } catch (e: Exception) { null } ?: return
         try {
-            renderer.draw(canvas, engine, disp, t, dt, pressed, fps, showFps)
+            renderer.draw(canvas, engine, disp, t, dt, pressed, fps, showFps, fingers)
         } catch (e: Exception) {
             Log.e("Lanefall", "draw", e)
         } finally {

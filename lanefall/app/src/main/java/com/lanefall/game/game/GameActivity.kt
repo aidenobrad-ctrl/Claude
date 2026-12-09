@@ -173,6 +173,7 @@ class GameActivity : ComponentActivity(), GameView.Host {
     override fun onDestroy() {
         super.onDestroy()
         if (::player.isInitialized) player.release()
+        if (::view.isInitialized) view.release()
     }
 
     // ------------------------------------------------------------------ host callbacks (UI thread)

@@ -16,14 +16,23 @@ enum class Judgement(val label: String, val points: Int, val weight: Double) {
 object Timing {
     const val PERFECT = 0.050
     const val GREAT = 0.100
-    /** A tile still unhit this long after its time is missed. */
+    /** A tile still unhit this long after its time is missed (at least; see [LATE_TILE_SHARE]). */
     const val LATE = 0.150
+    /**
+     * A tile is only missed once this share of its height has passed the hit
+     * line, so a tile you can still see is a tile you can still tap.
+     */
+    const val LATE_TILE_SHARE = 0.75
     /** A tap this early still hits the next tile in the lane, even outside the tile. */
     const val EARLY = 0.300
+    /** A tap this far past the side of a tile, as a share of a lane's width, still hits it. */
+    const val SIDE_SLOP = 0.4
+    /** A tap this far above or below a tile, as a share of the tile's height, still hits it. */
+    const val END_SLOP = 0.5
     /** Releasing a long tile this close to its end counts as holding it to the end. */
     const val HOLD_RELEASE_GRACE = 0.12
     /** An empty-lane tap this soon after a hit in the same or next lane is forgiven. */
-    const val WRONG_TAP_GRACE = 0.12
+    const val WRONG_TAP_GRACE = 0.15
     /** After a revive, play resumes this many seconds before the mistake. */
     const val REVIVE_REWIND = 2.0
     const val REVIVE_COUNTDOWN = 3.0
@@ -32,6 +41,14 @@ object Timing {
     /** Each endless round scrolls this much faster than the one before. */
     const val ROUND_SPEEDUP = 1.12
     const val HOLD_COMPLETE_BONUS = 2
+    /** Extra points for each slide tile reached by dragging. */
+    const val DRAG_BONUS = 2
+    /** Extra points for a whole slide done in one drag. */
+    const val SLIDE_COMPLETE_BONUS = 5
+    /** Points for a slide tile tapped on its own instead of dragged to (judged as Good). */
+    const val TAPPED_SEGMENT_POINTS = 1
+    /** A combo celebration every this many hits. */
+    const val COMBO_MILESTONE = 25
 }
 
 class GameNote(val spec: NoteSpec, val index: Int) {
@@ -52,12 +69,15 @@ class GameNote(val spec: NoteSpec, val index: Int) {
     var holdEndedAt = Double.NaN
     var holdTicks = 0
     var holdComplete = false
+    /** A slide tile reached by dragging (not tapped on its own). */
+    var dragged = false
 
     val isSlideHead: Boolean get() = type == NoteType.SLIDE && slidePrev == null
 
     fun reset() {
         state = PENDING; judgement = null; hitAt = 0.0
         holdPointer = -1; holding = false; holdEndedAt = Double.NaN; holdTicks = 0; holdComplete = false
+        dragged = false
     }
 
     companion object {
@@ -79,8 +99,18 @@ data class EngineConfig(
     val userSpeed: Double = 1.0,
 )
 
-/** Something the renderer should animate. */
-class FxEvent(val kind: Int, val lane: Int, val time: Double, val judgement: Judgement?, val note: GameNote?) {
+/**
+ * Something the renderer should animate and the phone may buzz for.
+ * [value] is the bonus points (HIT, SLIDE_DONE) or the combo (COMBO).
+ */
+class FxEvent(
+    val kind: Int,
+    val lane: Int,
+    val time: Double,
+    val judgement: Judgement?,
+    val note: GameNote?,
+    val value: Int = 0,
+) {
     companion object {
         const val HIT = 0
         const val SLIDE_MISS = 1
@@ -89,6 +119,12 @@ class FxEvent(val kind: Int, val lane: Int, val time: Double, val judgement: Jud
         const val HOLD_DONE = 4
         const val STAR = 5
         const val ROUND = 6
+        /** A whole slide was dragged; [value] is the bonus. */
+        const val SLIDE_DONE = 7
+        /** The combo reached a multiple of [Timing.COMBO_MILESTONE]; [value] is the combo. */
+        const val COMBO = 8
+        /** A long tile being held earned another point. */
+        const val HOLD_TICK = 9
     }
 }
 
@@ -180,8 +216,14 @@ class GameEngine(val chart: Chart, val config: EngineConfig = EngineConfig()) {
     /** Extra touch slop around tiles, in seconds of scroll. */
     var touchPadTime = 0.04
 
+    /** Seconds after its time that an unhit tile counts as missed. */
+    val lateWindow: Double get() = max(Timing.LATE, Timing.LATE_TILE_SHARE * tileTime)
+
     private val activeHolds = ArrayList<GameNote>()
-    private val pointerSlide = HashMap<Int, GameNote>()
+    // Fingers following slides: pointer id, last slide tile reached, lane under the finger.
+    private val slideId = IntArray(MAX_POINTERS) { -1 }
+    private val slideAt = arrayOfNulls<GameNote>(MAX_POINTERS)
+    private val slideLane = IntArray(MAX_POINTERS)
     private val lastHitByLane = DoubleArray(LANES) { -1e9 }
     private val holdTick: Double = (60.0 / chart.bpm).coerceIn(0.25, 0.6)
 
@@ -235,8 +277,10 @@ class GameEngine(val chart: Chart, val config: EngineConfig = EngineConfig()) {
     /**
      * A finger went down. [lane] is the lane under it, [t] the game time of the
      * event and [touchT] the time coordinate of the spot touched on the board.
+     * [laneX] is the finger's position across the board in lanes (0 to [LANES]),
+     * used to forgive taps that land just beside a tile.
      */
-    fun pointerDown(pointerId: Int, lane: Int, t: Double, touchT: Double) {
+    fun pointerDown(pointerId: Int, lane: Int, t: Double, touchT: Double, laneX: Double = lane + 0.5) {
         if (lane !in 0 until LANES) return
         when (state) {
             EngineState.READY -> {
@@ -246,9 +290,10 @@ class GameEngine(val chart: Chart, val config: EngineConfig = EngineConfig()) {
             EngineState.PLAYING -> Unit
             else -> return
         }
-        val target = findTarget(lane, t, touchT)
+        val target = findTarget(lane, laneX, t, touchT)
         if (target != null) {
-            hit(target, t, pointerId)
+            hit(target, t, pointerId, dragged = false)
+            if (target.type == NoteType.SLIDE) slotOf(pointerId).let { if (it >= 0) slideLane[it] = lane }
             return
         }
         if (!config.strict) return
@@ -259,23 +304,66 @@ class GameEngine(val chart: Chart, val config: EngineConfig = EngineConfig()) {
         fail(null, lane, t, touchT)
     }
 
+    /** A finger moved into [lane]. Fingers following a slide collect its tiles. */
     fun pointerMove(pointerId: Int, lane: Int, t: Double) {
         if (state != EngineState.PLAYING) return
-        var cur = pointerSlide[pointerId] ?: return
+        val slot = slotOf(pointerId)
+        if (slot < 0) return
+        slideLane[slot] = lane
+        advanceSlide(slot, t, release = false)
+    }
+
+    /**
+     * Collects the slide tiles the finger in [slot] has reached. A tile is
+     * collected when it is due, so a finger that gets there early still scores
+     * Perfect. On [release], tiles due within [Timing.EARLY] are collected too.
+     */
+    private fun advanceSlide(slot: Int, t: Double, release: Boolean) {
+        var cur = slideAt[slot] ?: return
+        val lane = slideLane[slot]
+        val id = slideId[slot]
         while (true) {
             val next = cur.slideNext ?: break
             if (next.state != GameNote.PENDING) { cur = next; continue }
             val dir = next.lane - cur.lane
             val reached = if (dir > 0) lane >= next.lane else if (dir < 0) lane <= next.lane else lane == next.lane
-            if (!reached || next.t - t > Timing.EARLY + 0.15) break
-            hit(next, t, pointerId, lenient = true)
+            if (!reached) break
+            if (next.t - t > (if (release) Timing.EARLY else 0.0)) break
+            hit(next, t, id, dragged = true)
+            if (state != EngineState.PLAYING) return
             cur = next
         }
-        pointerSlide[pointerId] = cur
+        if (slideId[slot] == id) slideAt[slot] = cur
+    }
+
+    private fun slotOf(pointerId: Int): Int {
+        for (i in 0 until MAX_POINTERS) if (slideId[i] == pointerId) return i
+        return -1
+    }
+
+    private fun followSlide(pointerId: Int, n: GameNote) {
+        var slot = slotOf(pointerId)
+        if (slot < 0) {
+            slot = slideId.indexOf(-1)
+            if (slot < 0) slot = 0
+            slideLane[slot] = n.lane
+        }
+        slideId[slot] = pointerId
+        slideAt[slot] = n
+    }
+
+    private fun clearSlides() {
+        slideId.fill(-1)
+        slideAt.fill(null)
     }
 
     fun pointerUp(pointerId: Int, t: Double) {
-        pointerSlide.remove(pointerId)
+        val slot = slotOf(pointerId)
+        if (slot >= 0) {
+            if (state == EngineState.PLAYING) advanceSlide(slot, t, release = true)
+            slideId[slot] = -1
+            slideAt[slot] = null
+        }
         if (state != EngineState.PLAYING) return
         val it = activeHolds.iterator()
         while (it.hasNext()) {
@@ -292,7 +380,26 @@ class GameEngine(val chart: Chart, val config: EngineConfig = EngineConfig()) {
         }
     }
 
-    private fun findTarget(lane: Int, t: Double, touchT: Double): GameNote? {
+    /**
+     * The tile a tap at ([laneX], [touchT]) is meant for: the next tile in the
+     * finger's lane if it is close in time or the finger is on or near it;
+     * otherwise a tile in the next lane over if the finger landed within
+     * [Timing.SIDE_SLOP] of a lane's width beside it.
+     */
+    private fun findTarget(lane: Int, laneX: Double, t: Double, touchT: Double): GameNote? {
+        candidate(lane, t, touchT)?.let { return it }
+        val into = (laneX - lane).coerceIn(0.0, 1.0)
+        val left = if (lane > 0 && into < Timing.SIDE_SLOP) candidate(lane - 1, t, touchT) else null
+        val right = if (lane < LANES - 1 && 1 - into < Timing.SIDE_SLOP) candidate(lane + 1, t, touchT) else null
+        return when {
+            left == null -> right
+            right == null -> left
+            into < 0.5 -> left
+            else -> right
+        }
+    }
+
+    private fun candidate(lane: Int, t: Double, touchT: Double): GameNote? {
         val list = laneNotes[lane]
         var i = laneCursor[lane]
         while (i < list.size && list[i].state != GameNote.PENDING) i++
@@ -300,8 +407,9 @@ class GameEngine(val chart: Chart, val config: EngineConfig = EngineConfig()) {
         if (i >= list.size) return null
         val n = list[i]
         val height = if (n.type == NoteType.HOLD) max(tileTime, n.end - n.t) else tileTime
-        val inTime = n.t - t <= Timing.EARLY && t - n.t <= Timing.LATE
-        val inRect = touchT >= n.t - touchPadTime && touchT <= n.t + height + touchPadTime
+        val pad = max(touchPadTime, Timing.END_SLOP * tileTime)
+        val inTime = n.t - t <= Timing.EARLY && t - n.t <= lateWindow
+        val inRect = touchT >= n.t - pad && touchT <= n.t + height + pad
         return if (inTime || inRect) n else null
     }
 
@@ -314,12 +422,24 @@ class GameEngine(val chart: Chart, val config: EngineConfig = EngineConfig()) {
         }
     }
 
-    private fun hit(n: GameNote, t: Double, pointerId: Int, lenient: Boolean = false) {
-        val j = judge(t - n.t, lenient)
+    /**
+     * Scores a tile. A slide tile after the first one scores best when the
+     * finger dragged to it ([dragged]): its timing is judged leniently and it
+     * earns [Timing.DRAG_BONUS]. Tapped on its own, it counts as Good.
+     */
+    private fun hit(n: GameNote, t: Double, pointerId: Int, dragged: Boolean) {
+        val segment = n.type == NoteType.SLIDE && n.slidePrev != null
+        val j = when {
+            segment && dragged -> judge(t - n.t, lenient = true)
+            segment -> Judgement.GOOD
+            else -> judge(t - n.t, lenient = false)
+        }
+        val bonus = if (segment && dragged) Timing.DRAG_BONUS else 0
         n.state = GameNote.HIT
         n.judgement = j
         n.hitAt = t
-        score += j.points
+        n.dragged = segment && dragged
+        score += (if (segment && !dragged) Timing.TAPPED_SEGMENT_POINTS else j.points) + bonus
         combo++
         if (combo > maxCombo) maxCombo = combo
         when (j) {
@@ -328,24 +448,42 @@ class GameEngine(val chart: Chart, val config: EngineConfig = EngineConfig()) {
             Judgement.GOOD -> good++
         }
         lastHitByLane[n.lane] = t
-        fx.add(FxEvent(FxEvent.HIT, n.lane, t, j, n))
+        fx.add(FxEvent(FxEvent.HIT, n.lane, t, j, n, bonus))
+        if (combo % Timing.COMBO_MILESTONE == 0) fx.add(FxEvent(FxEvent.COMBO, n.lane, t, null, n, combo))
         when (n.type) {
             NoteType.HOLD -> {
                 n.holding = true
                 n.holdPointer = pointerId
                 activeHolds.add(n)
             }
-            NoteType.SLIDE -> pointerSlide[pointerId] = n
+            NoteType.SLIDE -> {
+                followSlide(pointerId, n)
+                if (segment && dragged && n.slideNext == null) {
+                    // The whole slide in one drag?
+                    var p: GameNote = n
+                    var all = true
+                    while (true) {
+                        val prev = p.slidePrev ?: break
+                        if (!p.dragged) { all = false; break }
+                        p = prev
+                    }
+                    if (all) {
+                        score += Timing.SLIDE_COMPLETE_BONUS
+                        fx.add(FxEvent(FxEvent.SLIDE_DONE, n.lane, t, null, n, Timing.SLIDE_COMPLETE_BONUS))
+                    }
+                }
+            }
             NoteType.TAP -> Unit
         }
     }
 
-    private fun awardHoldTicks(n: GameNote, t: Double) {
+    private fun awardHoldTicks(n: GameNote, t: Double, announce: Boolean = false) {
         val until = min(t, n.end)
         val ticks = max(0, floor((until - n.t) / holdTick + 1e-9).toInt())
         if (ticks > n.holdTicks) {
             score += ticks - n.holdTicks
             n.holdTicks = ticks
+            if (announce) fx.add(FxEvent(FxEvent.HOLD_TICK, n.lane, t, null, n, ticks))
         }
     }
 
@@ -375,19 +513,24 @@ class GameEngine(val chart: Chart, val config: EngineConfig = EngineConfig()) {
             else -> return
         }
         // Long tiles being held.
-        if (activeHolds.isNotEmpty()) {
-            val it = activeHolds.iterator()
-            while (it.hasNext()) {
-                val n = it.next()
-                awardHoldTicks(n, t)
-                if (t >= n.end) {
-                    completeHold(n, t)
-                    it.remove()
-                }
+        var k = activeHolds.size - 1
+        while (k >= 0) {
+            val n = activeHolds[k]
+            awardHoldTicks(n, t, announce = true)
+            if (t >= n.end) {
+                completeHold(n, t)
+                activeHolds.removeAt(k)
             }
+            k--
+        }
+        // Fingers following slides pick up tiles as they come due.
+        for (i in 0 until MAX_POINTERS) {
+            if (slideId[i] >= 0) advanceSlide(i, t, release = false)
+            if (state != EngineState.PLAYING) return
         }
         // Tiles that went past the line.
-        while (missCursor < notes.size && notes[missCursor].t + Timing.LATE < t) {
+        val late = lateWindow
+        while (missCursor < notes.size && notes[missCursor].t + late < t) {
             val n = notes[missCursor]
             if (n.state == GameNote.PENDING) {
                 if (n.type == NoteType.SLIDE && n.slidePrev != null) {
@@ -459,7 +602,7 @@ class GameEngine(val chart: Chart, val config: EngineConfig = EngineConfig()) {
             h.holdEndedAt = t
         }
         activeHolds.clear()
-        pointerSlide.clear()
+        clearSlides()
         fx.add(FxEvent(if (n != null) FxEvent.FAIL_MISS else FxEvent.FAIL_TAP, lane, t, null, n))
         listener.stopAudio()
         listener.onFail()
@@ -488,7 +631,7 @@ class GameEngine(val chart: Chart, val config: EngineConfig = EngineConfig()) {
         // Pausing is not the player's fault: finish any long tile being held.
         for (h in activeHolds) completeHold(h, h.end)
         activeHolds.clear()
-        pointerSlide.clear()
+        clearSlides()
         state = EngineState.PAUSED
         listener.stopAudio()
     }
@@ -503,7 +646,7 @@ class GameEngine(val chart: Chart, val config: EngineConfig = EngineConfig()) {
     private fun resetNotesFrom(from: Double) {
         for (n in notes) if (n.t >= from) n.reset()
         activeHolds.clear()
-        pointerSlide.clear()
+        clearSlides()
         missCursor = 0
         while (missCursor < notes.size && notes[missCursor].state != GameNote.PENDING) missCursor++
         laneCursor.fill(0)
@@ -530,5 +673,16 @@ class GameEngine(val chart: Chart, val config: EngineConfig = EngineConfig()) {
     }
 
     /** True while a finger holds a long tile in [lane]. */
-    fun laneHeld(lane: Int): Boolean = activeHolds.any { it.lane == lane && it.holding }
+    fun laneHeld(lane: Int): Boolean {
+        for (i in activeHolds.indices) if (activeHolds[i].lane == lane && activeHolds[i].holding) return true
+        return false
+    }
+
+    /** True while the finger [pointerId] is following a slide. */
+    fun isSliding(pointerId: Int): Boolean = slotOf(pointerId) >= 0
+
+    companion object {
+        /** Most fingers that can follow slides at once. */
+        const val MAX_POINTERS = 10
+    }
 }

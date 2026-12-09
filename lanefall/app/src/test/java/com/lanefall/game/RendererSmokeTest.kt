@@ -5,6 +5,7 @@ import com.lanefall.game.core.EngineListener
 import com.lanefall.game.core.EngineState
 import com.lanefall.game.core.GameEngine
 import com.lanefall.game.core.NoteType
+import com.lanefall.game.game.Fingers
 import com.lanefall.game.game.Renderer
 import com.lanefall.game.gen.BuiltinSongs
 import org.junit.Assert.assertEquals
@@ -17,11 +18,14 @@ import org.junit.Test
 class RendererSmokeTest {
     private object Quiet : EngineListener
 
+    private val fingers = Fingers()
+
     private fun frame(r: Renderer, e: GameEngine, c: Canvas, t: Double, pressed: BooleanArray) {
         val pps = r.pps(e)
         e.tileTime = (r.tileH / pps).toDouble()
         e.touchPadTime = (r.laneW * 0.12f / pps).toDouble()
-        r.draw(c, e, e.displayTime(t), t, 1f / 60, pressed, 60f, true)
+        fingers.markSliding(e)
+        r.draw(c, e, e.displayTime(t), t, 1f / 60, pressed, 60f, true, fingers)
     }
 
     @Test
@@ -47,10 +51,13 @@ class RendererSmokeTest {
                 while (idx < byTime.size && byTime[idx].t <= t) {
                     val n = byTime[idx]
                     if (n.type == NoteType.SLIDE && n.slidePrev != null) {
-                        e.pointerMove(slidePointers[n.spec.group]!!, n.lane, n.t)
+                        val p = slidePointers[n.spec.group]!!
+                        e.pointerMove(p, n.lane, n.t)
+                        fingers.move(p, (n.lane + 0.5f) * r.laneW, r.hitY - 40f)
                     } else {
                         val p = pointer++
                         e.pointerDown(p, n.lane, n.t, n.t)
+                        fingers.down(p, (n.lane + 0.5f) * r.laneW, r.hitY - 40f)
                         pressed[n.lane] = true
                         when (n.type) {
                             NoteType.HOLD -> releases.add(n.end to p)
@@ -63,7 +70,7 @@ class RendererSmokeTest {
                 val it = releases.iterator()
                 while (it.hasNext()) {
                     val (rt, p) = it.next()
-                    if (rt <= t) { e.pointerUp(p, rt); it.remove() }
+                    if (rt <= t) { e.pointerUp(p, rt); fingers.up(p); it.remove() }
                 }
                 e.update(t)
                 frame(r, e, c, t, pressed)

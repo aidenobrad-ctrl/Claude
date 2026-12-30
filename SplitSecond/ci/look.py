@@ -1,5 +1,7 @@
 """Checks a screenshot shows a drawn game and not a blank or frozen screen.
-Usage: look.py <shot.png> [<earlier shot.png> that it must differ from]"""
+Usage: look.py <shot.png> [<earlier shot.png> that it must differ from]
+       look.py --preview <shot.png>   prints a small copy as base64, to see it from the log alone"""
+import base64
 import struct
 import sys
 import zlib
@@ -47,10 +49,27 @@ def grid(path):
     return [tuple(line[x:x + 3]) for line in r[::12] for x in range(0, len(line), 12 * n)]
 
 
+def preview(path, step=5):
+    n, r = rows(path)
+    small = [b"".join(bytes(line[x:x + 3]) for x in range(0, len(line), step * n)) for line in r[::step]]
+
+    def chunk(kind, body):
+        return struct.pack(">I", len(body)) + kind + body + struct.pack(">I", zlib.crc32(kind + body))
+
+    head = struct.pack(">IIBBBBB", len(small[0]) // 3, len(small), 8, 2, 0, 0, 0)
+    body = zlib.compress(b"".join(b"\0" + line for line in small), 9)
+    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", head) + chunk(b"IDAT", body) + chunk(b"IEND", b"")
+
+
+if sys.argv[1] == "--preview":
+    print("PREVIEW", sys.argv[2], base64.b64encode(preview(sys.argv[2])).decode())
+    sys.exit(0)
+
 now = grid(sys.argv[1])
 colours = len({(r >> 4, g >> 4, b >> 4) for r, g, b in now})
 lit = sum(max(p) > 40 for p in now) / len(now)
-print(f"{sys.argv[1]}: {colours} colours, {lit:.0%} lit")
+mean = [round(sum(p[i] for p in now) / len(now)) for i in range(3)]
+print(f"{sys.argv[1]}: {colours} colours, {lit:.0%} lit, average {mean}")
 ok = colours >= 40 and lit >= 0.05
 if len(sys.argv) > 2:
     then = grid(sys.argv[2])

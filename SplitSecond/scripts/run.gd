@@ -145,7 +145,7 @@ func _process(delta: float) -> void:
 		_score(delta, rdt)
 		if not moved and car.odometer > 100.0:
 			moved = true
-			print("split second: driven 100 m")
+			print("split second: driven 100 m, ", Engine.get_frames_per_second(), " fps")
 		if Save.runs < 3 and hints < 2 and not car.wrecked:
 			_hint()
 	_sound()

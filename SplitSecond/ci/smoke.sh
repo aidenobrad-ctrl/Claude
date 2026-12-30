@@ -10,10 +10,18 @@ app=com.splitsecond.nohesi
 patience=${PATIENCE:-150}
 mkdir -p "$out"
 
+previews() {
+  echo "::group::Pictures"
+  for p in "$out"/*.png; do python3 "$here/look.py" --preview "$p"; done
+  echo "::endgroup::"
+}
+
 fail() {
   echo "::error::$1"
+  shot 9-failed
+  previews
   adb logcat -d > "$out/logcat.txt"
-  grep -E "godot|AndroidRuntime|DEBUG  |libc    " "$out/logcat.txt" | tail -80
+  grep -E " godot +:|AndroidRuntime|DEBUG  |vulkan|gfxstream" "$out/logcat.txt" | cut -c1-240 | tail -80
   exit 1
 }
 
@@ -31,15 +39,25 @@ shot() {
   adb exec-out screencap -p > "$out/$1.png"
 }
 
+# Takes a screenshot again and again until look.py is happy with it. An emulator has no graphics
+# chip, so it can need many seconds for what a phone draws in one frame.
+await_picture() {
+  local end=$((SECONDS + patience))
+  shot "$1"
+  until python3 "$here/look.py" "$out/$1.png" ${3:+"$out/$3.png"}; do
+    [ $SECONDS -lt $end ] || fail "$2"
+    sleep 5
+    shot "$1"
+  done
+}
+
 adb install -r "$apk" || fail "install failed"
 adb shell settings put system accelerometer_rotation 0
 adb shell settings put secure immersive_mode_confirmations confirmed
 adb logcat -c
 adb shell monkey -p $app -c android.intent.category.LAUNCHER 1 > /dev/null
 await "garage"
-sleep 15
-shot 1-garage
-python3 "$here/look.py" "$out/1-garage.png" || fail "the garage is not drawn"
+await_picture 1-garage "the garage is not drawn"
 
 # DRIVE sits at the bottom centre of the landscape screen.
 read -r w h < <(python3 -c "
@@ -50,16 +68,14 @@ echo "screen ${w}x${h}"
 adb shell input tap $((w / 2)) $((h * 91 / 100))
 await "run"
 await "driven 100 m"
-shot 2-run
-python3 "$here/look.py" "$out/2-run.png" "$out/1-garage.png" || fail "the road is not drawn"
+await_picture 2-run "the road is not drawn" 1-garage
 adb shell input swipe $((h * 32 / 100)) $((h * 85 / 100)) $((h * 32 / 100)) $((h * 85 / 100)) 700
-sleep 6
-shot 3-run
-python3 "$here/look.py" "$out/3-run.png" "$out/2-run.png" || fail "the picture is frozen"
+await_picture 3-run "the picture is frozen" 2-run
 adb shell pidof $app > /dev/null || fail "the game closed during a run"
 adb logcat -d > "$out/logcat.txt"
 grep -E " godot +:" "$out/logcat.txt" | sort | uniq | head -40
 if grep -E "SCRIPT ERROR|SHADER ERROR|FATAL EXCEPTION|Fatal signal" "$out/logcat.txt"; then
   fail "errors in the log"
 fi
+previews
 echo "smoke test passed"

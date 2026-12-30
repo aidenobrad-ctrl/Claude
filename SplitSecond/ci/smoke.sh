@@ -21,15 +21,34 @@ fail() {
   shot 9-failed
   previews
   adb logcat -d > "$out/logcat.txt"
-  grep -E " godot +:|AndroidRuntime|DEBUG  |vulkan|gfxstream" "$out/logcat.txt" | cut -c1-240 | tail -80
+  grep -E " godot +:|AndroidRuntime|DEBUG  |vulkan|gfxstream|lowmemorykiller|Activity.*(Killing|died|crash|START u0)|ANR in|$app.*(died|kill)" "$out/logcat.txt" | cut -c1-240 | tail -80
   exit 1
+}
+
+# What is on the screen, by package name.
+front() {
+  adb shell dumpsys activity activities | grep -m1 -oE "(topResumedActivity|mResumedActivity|ResumedActivity)[=:].*" | grep -oE "[a-z][A-Za-z0-9_.]+/" | head -1 | tr -d /
+}
+
+launch() {
+  adb shell monkey -p $app -c android.intent.category.LAUNCHER 1 > /dev/null 2>&1
 }
 
 # Waits for a line the game prints.
 await() {
-  local end=$((SECONDS + patience))
+  local end=$((SECONDS + patience)) covered=0 top
   until adb logcat -d -s godot | grep -qF "split second: $1"; do
     [ $SECONDS -lt $end ] || fail "never got to: $1"
+    adb shell pidof $app > /dev/null || fail "the game closed before: $1"
+    # A phone that is still starting up can put its home screen over the game, which pauses it.
+    top=$(front)
+    if [ -n "$top" ] && [ "$top" != "$app" ]; then
+      covered=$((covered + 1))
+      [ $covered -le 3 ] || fail "something keeps covering the game: $top"
+      echo "::warning::$top came up over the game, bringing it back"
+      launch
+      sleep 3
+    fi
     sleep 2
   done
   echo "reached: $1"
@@ -76,8 +95,15 @@ adb shell am force-stop $app
 adb install -r "$apk" || fail "install failed"
 adb shell settings put system accelerometer_rotation 0
 adb shell settings put secure immersive_mode_confirmations confirmed
+# Give the phone time to reach its own home screen first.
+for _ in $(seq 30); do
+  case "$(front)" in *launcher*) break ;; esac
+  sleep 2
+done
+echo "in front before starting: $(front)"
 adb logcat -c
-adb shell monkey -p $app -c android.intent.category.LAUNCHER 1 > /dev/null
+launch
+sleep 3
 await "garage"
 await_picture 1-garage "the garage is not drawn"
 

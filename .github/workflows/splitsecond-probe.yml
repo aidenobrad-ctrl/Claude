@@ -1,0 +1,96 @@
+name: Split Second emulator probe
+
+# Temporary: finds out why the emulator shows a black screen. Publishes nothing.
+on:
+  push:
+    branches: [claude/optimistic-hypatia-kkmbam]
+    paths: [".github/workflows/splitsecond-probe.yml"]
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: SplitSecond
+
+jobs:
+  probe:
+    name: Probe ${{ matrix.gpu }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        gpu: [swiftshader_indirect, lavapipe]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/godot
+            ~/.local/share/godot/export_templates
+          key: godot-android-${{ hashFiles('SplitSecond/ci/get_godot.sh') }}
+      - run: ci/get_godot.sh "$HOME/godot"
+      - name: Build the variants
+        run: |
+          mkdir -p ~/.config/godot "$RUNNER_TEMP/v"
+          printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/java_sdk_path = "%s"\nexport/android/android_sdk_path = "%s"\n' "$JAVA_HOME" "$ANDROID_HOME" > ~/.config/godot/editor_settings-4.6.tres
+          export GODOT_ANDROID_KEYSTORE_RELEASE_PATH=$PWD/ci/splitsecond-ci.jks GODOT_ANDROID_KEYSTORE_RELEASE_USER=splitsecond GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD=splitsecond
+          sed -i "s/^architectures\/arm64-v8a=.*/architectures\/arm64-v8a=false/; s/^architectures\/x86_64=.*/architectures\/x86_64=true/" export_presets.cfg
+          g=$HOME/godot/godot
+          "$g" --headless --path . --import > /dev/null 2>&1 || true
+          make() { "$g" --headless --path "$1" --export-release Android "$RUNNER_TEMP/v/$2.apk" > "$RUNNER_TEMP/v/$2.log" 2>&1; ls -la "$RUNNER_TEMP/v/$2.apk"; }
+          make . game
+          cp project.godot /tmp/project.godot
+          sed -i 's/^window\/energy_saving/window\/frame_pacing\/android\/enable_frame_pacing=false\nwindow\/energy_saving/' project.godot
+          make . game-noswappy
+          cp /tmp/project.godot project.godot
+          sed -i 's/^renderer\/rendering_method=.*/renderer\/rendering_method="gl_compatibility"\nrenderer\/rendering_method.mobile="gl_compatibility"/' project.godot
+          make . game-opengl
+          t=$RUNNER_TEMP/trivial; mkdir -p "$t/ci"; cp export_presets.cfg icon.png "$t"; cp ci/splitsecond-ci.jks "$t/ci"
+          sed -i 's/com.splitsecond.nohesi/com.splitsecond.trivial/; s/^launcher_icons.*//' "$t/export_presets.cfg"
+          printf 'config_version=5\n[application]\nconfig/name="Trivial"\nrun/main_scene="res://m.tscn"\nconfig/icon="res://icon.png"\n[display]\nwindow/handheld/orientation=4\n[rendering]\nrenderer/rendering_method="mobile"\ntextures/vram_compression/import_etc2_astc=true\n' > "$t/project.godot"
+          printf '[gd_scene load_steps=2 format=3]\n[sub_resource type="BoxMesh" id="1"]\n[node name="M" type="Node3D"]\n[node name="C" type="Camera3D" parent="."]\ntransform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 3)\n[node name="L" type="DirectionalLight3D" parent="."]\n[node name="B" type="MeshInstance3D" parent="."]\nmesh = SubResource("1")\n[node name="R" type="ColorRect" parent="."]\noffset_right = 400.0\noffset_bottom = 300.0\ncolor = Color(1, 0.5, 0, 1)\n' > "$t/m.tscn"
+          "$g" --headless --path "$t" --import > /dev/null 2>&1 || true
+          make "$t" trivial || tail -20 "$RUNNER_TEMP/v/trivial.log"
+      - name: Boot
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          sdk="$ANDROID_HOME/cmdline-tools/latest/bin"
+          image="system-images;android-34;google_apis;x86_64"
+          (yes || true) | "$sdk/sdkmanager" --install "$image" emulator platform-tools > /dev/null
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | "$sdk/avdmanager" create avd -n phone -k "$image" -d pixel_6
+          sed -i '/^hw.ramSize/d' "$ANDROID_AVD_HOME/phone.avd/config.ini"
+          echo "hw.ramSize=4096" >> "$ANDROID_AVD_HOME/phone.avd/config.ini"
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot \
+            -gpu ${{ matrix.gpu }} -cores 4 > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          timeout 420 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != "1" ]; do sleep 2; done' || { tail -60 "$RUNNER_TEMP/emulator.log"; exit 1; }
+          sleep 10
+      - name: Look
+        run: |
+          mkdir -p smoke
+          adb shell settings put secure immersive_mode_confirmations confirmed
+          adb exec-out screencap -p > smoke/0-home.png; python3 ci/look.py smoke/0-home.png || true; python3 ci/look.py --preview smoke/0-home.png
+          for v in trivial game game-noswappy game-opengl; do
+            app=com.splitsecond.nohesi; [ $v = trivial ] && app=com.splitsecond.trivial
+            echo "=== $v"
+            adb uninstall $app > /dev/null 2>&1 || true
+            adb install -r "$RUNNER_TEMP/v/$v.apk" || continue
+            adb logcat -c
+            adb shell monkey -p $app -c android.intent.category.LAUNCHER 1 > /dev/null 2>&1
+            for t in 1 2 3 4; do sleep 15; adb exec-out screencap -p > smoke/$v.png; python3 ci/look.py smoke/$v.png && break; done
+            python3 ci/look.py --preview smoke/$v.png
+            adb logcat -d | grep -E " (godot|androidemu|gfxstream|vulkan|Swappy|SwappyVk|FramePacing|BufferQueueProducer) *:" | grep -v "searching for" | cut -c1-260 | sort -u -k7 | head -40
+            adb shell am force-stop $app
+          done
+          grep -iE "vulkan|gpu|render" "$RUNNER_TEMP/emulator.log" | head -20

@@ -11,10 +11,6 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: splitsecond-${{ github.ref }}
-  cancel-in-progress: true
-
 defaults:
   run:
     working-directory: SplitSecond
@@ -163,6 +159,9 @@ jobs:
     name: Publish SplitSecond.apk
     needs: [build, emulator]
     if: github.event_name != 'pull_request'
+    # One at a time, so two builds never swap the release's file under each other.
+    concurrency:
+      group: splitsecond-publish
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

@@ -14,6 +14,8 @@ varying vec2 us;
 varying float y;
 varying vec3 n_road;
 varying flat float mat_id;
+varying flat vec3 tint;
+varying vec3 local;
 
 float hash(float x) {
 	return fract(sin(x * 91.3458) * 47453.5453);
@@ -25,6 +27,16 @@ void vertex() {
 		float x = UV2.y - flow.y;
 		float q = floor(x / CHUNK);
 		float id = flow.z + flow.x - q + UV.x * 37.0;
+		// Two boxes become a car: a nose that drops, a cabin that leans in.
+		local = VERTEX;
+		if (VERTEX.y > 1.2) {
+			VERTEX.x *= 0.80;
+			VERTEX.z = VERTEX.z > 0.0 ? 0.25 : -0.75;
+		} else if (VERTEX.y > 0.9 && abs(VERTEX.x) > 0.8) {
+			VERTEX.y = VERTEX.z > 0.0 ? 0.70 : 0.90;
+		}
+		float shade = hash(id + 0.9);
+		tint = shade < 0.35 ? vec3(0.55, 0.57, 0.60) : (shade < 0.6 ? vec3(0.10, 0.11, 0.13) : (shade < 0.8 ? vec3(0.06, 0.12, 0.30) : vec3(0.36, 0.05, 0.05)));
 		VERTEX.x += -13.2 - 4.0 * floor(hash(id) * 3.99);
 		VERTEX.z += -(x - q * CHUNK);
 		VERTEX *= step(0.35, hash(id + 0.5));
@@ -60,8 +72,9 @@ void fragment() {
 	} else if (mat_id < 4.5) {
 		emit = strip_col.rgb * 1.5 * strip_on;
 	} else {
-		alb = vec3(0.02, 0.022, 0.028);
-		ROUGHNESS = 0.25;
+		bool glass = local.y > 0.97 && local.y < 1.40;
+		alb = glass ? vec3(0.01, 0.012, 0.016) : tint * smoothstep(0.24, 0.42, local.y);
+		ROUGHNESS = glass ? 0.08 : 0.3;
 	}
 	vec3 n = normalize(n_road) * (FRONT_FACING ? 1.0 : -1.0);
 	ALBEDO = alb;

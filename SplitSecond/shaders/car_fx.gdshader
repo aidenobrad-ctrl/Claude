@@ -87,7 +87,7 @@ void fragment() {
 		col = light * exp(-x * x * 2.6) * smoothstep(0.0, 0.10, t) * (1.0 - t) * (1.0 - t) * 2.0;
 	} else if (kind < 2.5 || kind > 6.5) {
 		float t = q.y * 0.5 + 0.5;
-		col = light * exp(-q.x * q.x * 4.5) * (1.0 - t) * (1.0 - t) * smoothstep(0.0, 0.05, t) * step(abs(q.x), 1.0);
+		col = light * exp(-q.x * q.x * 4.5) * (1.0 - t) * (1.0 - t) * smoothstep(0.0, 0.16, t) * step(abs(q.x), 1.0);
 	} else if (kind < 5.5) {
 		float g = max(0.0, 1.0 - r2);
 		col = light * (pow(g, 4.0) * 0.45 + exp(-r2 * 34.0));

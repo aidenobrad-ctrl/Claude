@@ -29,7 +29,7 @@ func snap(file: String) -> void:
 	await RenderingServer.frame_post_draw
 	var im := get_viewport().get_texture().get_image()
 	im.save_png("%s/%s.png" % [args.get("out", "/tmp"), file])
-	print("saved ", file)
+	print("saved %s  %d draws  %d k triangles  %d MB video" % [file, Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1000), int(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576)])
 
 
 func wait(seconds: float) -> void:
@@ -73,6 +73,7 @@ func _run(what: String, q: Quality) -> void:
 	q.watch(r)
 	r.cam.mode = 1 if what == "hood" else (2 if what == "bumper" else 0)
 	var until := float(args.get("at", "6"))
+	r.car.odometer = float(args.get("odo", "0"))
 	while r.clock < until:
 		await get_tree().process_frame
 	if what == "focus":

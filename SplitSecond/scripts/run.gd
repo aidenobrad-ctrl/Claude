@@ -44,7 +44,7 @@ var last_pass_t := -10.0
 var last_pass_side := 0.0
 var stuck_t := 0.0
 var drift_t := 0.0
-var countdown := 0.0
+var hints := 0                     # how many first-run tips have been shown
 var sim_seed := 0
 var bot: Node                     # tests hang a driver here
 
@@ -139,8 +139,20 @@ func _process(delta: float) -> void:
 	_time(rdt)
 	if not over:
 		_score(delta, rdt)
+		if Save.runs < 3 and hints < 2 and not car.wrecked:
+			_hint()
 	_sound()
 	hud.refresh(rdt)
+
+
+## New players get two tips: what scores, and what the SPLIT button is for.
+func _hint() -> void:
+	if hints == 0 and run_time > 2.5:
+		hints = 1
+		hud.callout("CUT IT CLOSE", "PASS TRAFFIC WITH INCHES TO SPARE", Ui.BLUE, 0.85, 2.6)
+	elif hints == 1 and focus >= FOCUS_MIN and combo_t < combo_len - 1.2:
+		hints = 2
+		hud.callout("SPLIT IS CHARGED", "TAP IT TO SLOW TIME", Ui.CYAN, 0.85, 2.6)
 
 
 func kmh() -> float:

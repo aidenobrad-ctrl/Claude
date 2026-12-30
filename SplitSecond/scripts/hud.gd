@@ -107,12 +107,12 @@ func _camera() -> void:
 	Sfx.shot("tick", 0.5)
 
 
-func callout(text: String, note: String, color: Color, size: float) -> void:
+func callout(text: String, note: String, color: Color, size: float, seconds := 0.0) -> void:
 	big.text = text
 	big.add_theme_color_override("font_color", color)
 	small.text = note
 	call_t = 0.0
-	call_len = 1.15 if size < 1.1 else 1.6
+	call_len = seconds if seconds > 0.0 else (1.15 if size < 1.1 else 1.6)
 	call_scale = size
 	call_box.visible = true
 	boxed = ""

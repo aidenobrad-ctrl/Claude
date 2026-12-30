@@ -49,7 +49,9 @@ func load_game() -> void:
 
 func _apply(d: Dictionary) -> void:
 	credits = maxi(0, int(d.get("credits", 0)))
-	best_score = int(d.get("best_score", 0))
+	# Up to 1.0.9 points and combos were on a much larger scale ("best_score", "best_combo"), which
+	# nobody could beat now, so the records have started again under new names.
+	best_score = int(d.get("best_points", 0))
 	best_combo = clampf(float(d.get("best_mult", 1.0)), 1.0, 10.0)
 	best_speed = float(d.get("best_speed", 0.0))
 	best_distance = float(d.get("best_distance", 0.0))
@@ -84,7 +86,7 @@ func _apply(d: Dictionary) -> void:
 
 func save_game() -> void:
 	var d := {
-		"version": 1, "credits": credits, "best_score": best_score, "best_mult": best_combo, "best_speed": best_speed,
+		"version": 2, "credits": credits, "best_points": best_score, "best_mult": best_combo, "best_speed": best_speed,
 		"best_distance": best_distance, "runs": runs, "car": car, "owned": owned, "settings": settings,
 	}
 	# Write beside the save and swap it in, so a killed app never leaves half a file.

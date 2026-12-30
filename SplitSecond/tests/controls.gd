@@ -180,7 +180,20 @@ func _ready() -> void:
 	Save.save_game()
 	Save.load_game()
 	check(int(Save.opt("map")) == Places.ALL.size() - 1 and int(Save.opt("lanes")) == 4 and int(Save.opt("traffic")) == 0, "a road that does not exist becomes one that does")
+	# A save written by version 1.0.9, before there were roads to choose.
 	var f := FileAccess.open(Save.path, FileAccess.WRITE)
+	f.store_string(JSON.stringify({"version": 1, "credits": 7310, "best_score": 912345, "best_combo": 12, "best_speed": 81.0, "best_distance": 15200.0, "runs": 44, "car": "orsini-saetta",
+		"owned": {"hoshida-raiko": {"levels": {"engine": 5}, "paint": "123a8c", "glow": "2b8dfb"}, "orsini-saetta": {"levels": {"tires": 3}, "paint": "b01020", "glow": "8a2bff"}},
+		"settings": {"steer_mode": 1, "steer_sens": 1.2, "assist": false, "auto_gas": true, "mph": true, "haptics": true, "sfx": true, "quality": 2, "camera": 1}}))
+	f.close()
+	Save.owned = {}
+	Save.settings["map"] = 0
+	Save.settings["lanes"] = 4
+	Save.settings["traffic"] = 1
+	Save.load_game()
+	check(Save.credits == 7310 and Save.car == "orsini-saetta" and int(Save.garage("orsini-saetta")["levels"]["tires"]) == 3 and int(Save.garage("hoshida-raiko")["levels"]["engine"]) == 5, "an old save keeps its cars, upgrades and credits")
+	check(int(Save.opt("steer_mode")) == 1 and bool(Save.opt("mph")) and int(Save.opt("lanes")) == 4 and Save.best_score == 0, "and its settings; records start again on the new scale")
+	f = FileAccess.open(Save.path, FileAccess.WRITE)
 	f.store_string("{\"credits\": \"x\", \"owned\": 5")
 	f.close()
 	Save.load_game()

@@ -27,6 +27,7 @@ On a computer: arrows or WASD, Space for the handbrake, Shift for SPLIT, C for t
 | `scripts/road.gd` | The endless road. A ring of 80 m stretches bent in the vertex shader, with matching physics. The world recentres every 1.5 km |
 | `scripts/traffic.gd` | Drivers that each keep to one lane, follow and brake. Anyone about to close the last open lane hangs back instead |
 | `scripts/run.gd` | Scoring, combo, bullet time, recovering from a crash and the ghost restart |
+| `scripts/warmup.gd` | Compiles the shaders a piece at a time behind LOADING, so the first run after an install does not freeze |
 | `scripts/sfx.gd` | Every sound, synthesised live on its own thread. There are no recordings |
 | `shaders/` | Wet road, street lighting, cars, city, hills, water and sky. The streetlights and their reflections are calculated, not real lights, which is what makes hundreds of them affordable on a phone |
 | `tools/cars/` | The generator that models the cars, run in Blender |

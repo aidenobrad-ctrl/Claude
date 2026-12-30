@@ -1,7 +1,9 @@
 """Checks a screenshot shows a drawn game and not a blank or frozen screen.
 Usage: look.py <shot.png> [<earlier shot.png> that it must differ from]
-       look.py --preview <shot.png>   prints a small copy as base64, to see it from the log alone"""
+       look.py --preview <shot.png>   prints a small copy as base64, to see it from the log alone
+       look.py --button <text>        reads a uiautomator dump and prints where that button is"""
 import base64
+import re
 import struct
 import sys
 import zlib
@@ -63,6 +65,15 @@ def preview(path, step=5):
 
 if sys.argv[1] == "--preview":
     print("PREVIEW", sys.argv[2], base64.b64encode(preview(sys.argv[2])).decode())
+    sys.exit(0)
+
+if sys.argv[1] == "--button":
+    for node in re.findall(r"<node[^>]*>", sys.stdin.read()):
+        at = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
+        if at and f'text="{sys.argv[2]}"' in node:
+            x0, y0, x1, y1 = map(int, at.groups())
+            print((x0 + x1) // 2, (y0 + y1) // 2)
+            break
     sys.exit(0)
 
 now = grid(sys.argv[1])

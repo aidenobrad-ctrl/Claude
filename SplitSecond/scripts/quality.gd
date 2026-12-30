@@ -63,7 +63,8 @@ func _nearest(x: float) -> int:
 
 
 func _process(delta: float) -> void:
-	if not auto or get_tree().paused or OS.has_feature("headless"):
+	# A frame that takes half a second is loading, not a sign of a slow phone.
+	if not auto or get_tree().paused or delta > 0.5 or OS.has_feature("headless"):
 		return
 	acc_t += delta / maxf(Engine.time_scale, 0.02)
 	acc_n += 1

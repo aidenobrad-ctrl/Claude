@@ -55,6 +55,11 @@ func _ready() -> void:
 		await wait(1.2)
 		var run := main.get("screen") as Run
 		check(run != null and not run.over and Road.place == lap and Road.lanes == lap % 3 + 2 and run.traffic.level == Traffic.LEVELS[3 - lap], "DRIVE starts a run on that road")
+		var hidden := 0
+		for n: GeometryInstance3D in run.find_children("*", "GeometryInstance3D", true, false):
+			if n.layers == 0:
+				hidden += 1
+		check(hidden == 0 and not get_tree().paused and not run.car.ghost and run.car.visual.mat.shader.resource_path.ends_with("/car.gdshader") and not run.fx.sparks.emitting, "nothing is left over from getting ready")
 		await wait(3.0)
 		check(run.car.speed > 25.0, "the car is moving: %d km/h" % int(run.kmh()))
 		var before := Save.credits

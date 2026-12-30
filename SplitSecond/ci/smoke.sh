@@ -35,6 +35,27 @@ await() {
   echo "reached: $1"
 }
 
+# Android says so when a game has not answered for 5 seconds. An emulator without a graphics
+# chip compiles shaders so slowly that it can happen while a run loads, which is reported and
+# waved on. Once the car is moving there is no excuse.
+frozen() {
+  adb shell dumpsys window windows | grep -q "Application Not Responding: $app"
+}
+
+answer() {
+  if frozen; then
+    echo "::warning::Android called the game unresponsive while $1"
+    adb logcat -d | grep -E "ANR in|Reason:|Input dispatching timed out" | tail -4
+    local x y
+    adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1
+    read -r x y < <(adb shell cat /sdcard/ui.xml | python3 "$here/look.py" --button Wait)
+    [ -n "${x:-}" ] && adb shell input tap "$x" "$y"
+    sleep 2
+    frozen && fail "the game stopped responding while $1"
+  fi
+  return 0
+}
+
 shot() {
   adb exec-out screencap -p > "$out/$1.png"
 }
@@ -69,9 +90,11 @@ echo "screen ${w}x${h}"
 adb shell input tap $((w / 2)) $((h * 91 / 100))
 await "run"
 await "driven 100 m"
+answer "loading a run"
 await_picture 2-run "the road is not drawn" 1-garage
 adb shell input swipe $((h * 32 / 100)) $((h * 85 / 100)) $((h * 32 / 100)) $((h * 85 / 100)) 700
 await_picture 3-run "the picture is frozen" 2-run
+frozen && fail "the game stopped responding during a run"
 adb shell pidof $app > /dev/null || fail "the game closed during a run"
 adb logcat -d > "$out/logcat.txt"
 grep -E " godot +:" "$out/logcat.txt" | sort | uniq | head -40

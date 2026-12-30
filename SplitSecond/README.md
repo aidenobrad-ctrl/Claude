@@ -6,7 +6,7 @@ Night highway traffic cutting for Android, in full 3D. Built with Godot 4.6 (Vul
 
 ## Playing
 
-- Pass traffic with less than 1.35 m of air for a **near miss**, less than 0.55 m for a **razor cut**, or split two cars at once to **thread the gap**. Each one builds the combo, up to x12, and faster passes are worth more. Touching anything ends the combo.
+- Pass traffic with less than 1.35 m of air for a **near miss**, less than 0.55 m for a **razor cut**, or cut between two cars at once to **thread the gap**. Each one builds the combo, up to x12, and faster passes are worth more. Touching anything ends the combo.
 - Close passes also charge **SPLIT**. Tap it to slow time to about a third. Points count double while it lasts.
 - A glancing touch is a scrape. A hard hit is the end of the run. Every run pays credits for the garage.
 - The speaker button silences the game at once. The game never takes audio focus, so music from another app keeps playing.

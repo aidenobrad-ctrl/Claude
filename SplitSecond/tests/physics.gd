@@ -218,4 +218,20 @@ func _bench(id: String, levels: Dictionary, label: String) -> void:
 		if angle < 14.0:
 			check(car.speed > 35.0, "a scrape stops it")
 			check(slip < 0.6, "a scrape spins it: %.0f deg" % rad_to_deg(slip))
+	# Leaning on each barrier for half a kilometre, over every joint: a smooth grind, no snags.
+	for side: float in [-1.0, 1.0]:
+		await fresh(id, levels, 50.0, side * 6.0)
+		car.in_gas = 1.0
+		car.in_steer = side
+		slip = 0.0
+		var snag := [0.0]
+		var from := car.odometer
+		car.hit.connect(func(dv: float, _o: Node, _d: Vector3) -> void: snag[0] = maxf(snag[0], dv))
+		for i in 1200:
+			await tick()
+			slip = maxf(slip, absf(car.slip_angle))
+		line += "  | grind %dm worst %.1f at %d km/h" % [int(car.odometer - from), snag[0], int(car.speed * 3.6)]
+		check(snag[0] < 9.0, "snags on the barrier: %.1f" % snag[0])
+		check(slip < 0.35, "the barrier spins it: %.0f deg" % rad_to_deg(slip))
+		check(car.speed > 25.0, "the barrier stops it")
 	print(line, "  squat %.1f dive %.1f" % [squat, dive])

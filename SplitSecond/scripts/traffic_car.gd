@@ -86,10 +86,18 @@ func setup(car: String) -> void:
 	var clear := float(m["clearance"])
 	var belt := minf(float(m["hood_y"]), h * 0.72) if not truck else h
 	var low := CollisionShape3D.new()
-	var b := BoxShape3D.new()
-	b.size = Vector3(half_w * 2.0 - 0.05, belt - clear, half_l * 2.0 - 0.05)
-	low.shape = b
-	low.position = Vector3(0, (belt + clear) * 0.5, z_mid)
+	# Corners cut back at an angle, so a shallow touch slides off instead of catching.
+	var hull := ConvexPolygonShape3D.new()
+	var pts := PackedVector3Array()
+	var hw := half_w - 0.025
+	var hl := half_l - 0.025
+	for sx: float in [-1.0, 1.0]:
+		for sz: float in [-1.0, 1.0]:
+			for y: float in [clear, belt]:
+				pts.append(Vector3(sx * (hw - 0.26), y, z_mid + sz * hl))
+				pts.append(Vector3(sx * hw, y, z_mid + sz * (hl - 0.70)))
+	hull.points = pts
+	low.shape = hull
 	add_child(low)
 	if not truck:
 		var top := CollisionShape3D.new()

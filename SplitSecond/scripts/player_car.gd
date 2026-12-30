@@ -159,8 +159,8 @@ func _shapes(length: float, width: float) -> void:
 		for sz: float in [-1.0, 1.0]:
 			var nose := sz < 0.0
 			for y: float in [clear, belt - (0.24 if nose else 0.05)]:
-				pts.append(Vector3(sx * (hw - 0.22), y, mid + sz * hl))
-				pts.append(Vector3(sx * hw, y, mid + sz * (hl - 0.45)))
+				pts.append(Vector3(sx * (hw - (0.36 if nose else 0.22)), y, mid + sz * hl))
+				pts.append(Vector3(sx * hw, y, mid + sz * (hl - (0.95 if nose else 0.45))))
 		pts.append(Vector3(sx * (hw - 0.04), belt, mid - hl * 0.25))
 	hull.points = pts
 	low.shape = hull

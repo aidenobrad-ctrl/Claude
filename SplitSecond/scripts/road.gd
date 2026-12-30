@@ -12,6 +12,7 @@ const LANE_W := 4.0
 const WALL_L := -9.3
 const WALL_R := 10.3
 const SEG := 8                    # collision segments per stretch
+const TUCK := 4.0                 # how far a wall's collision runs on behind the next one
 const LAYER_ROAD := 1
 const LAYER_WALL := 2
 const BUILDINGS := 26
@@ -182,27 +183,33 @@ func _place(c: Stretch, prev: Stretch) -> void:
 
 func _surfaces(c: Stretch) -> void:
 	var road := PackedVector3Array()
-	var wall := PackedVector3Array()
 	var a_l := c.local(0.0, WALL_L - 0.5)
 	var a_r := c.local(0.0, WALL_R + 0.6)
-	var w_l := c.local(0.0, WALL_L)
-	var w_r := c.local(0.0, WALL_R)
-	var lo := Vector3(0, -0.6, 0)
-	var hi := Vector3(0, 5.0, 0)
 	for i in range(1, SEG + 1):
 		var s := L * i / SEG
 		var b_l := c.local(s, WALL_L - 0.5)
 		var b_r := c.local(s, WALL_R + 0.6)
-		var x_l := c.local(s, WALL_L)
-		var x_r := c.local(s, WALL_R)
 		road.append_array([a_l, b_l, b_r, a_l, b_r, a_r])
-		wall.append_array([w_l + lo, x_l + hi, x_l + lo, w_l + lo, w_l + hi, x_l + hi])
-		wall.append_array([w_r + lo, x_r + lo, x_r + hi, w_r + lo, x_r + hi, w_r + hi])
 		a_l = b_l
 		a_r = b_r
+	c.road_shape.set_faces(road)
+	# The walls run on past both ends of the stretch, easing away from the road as they go. That
+	# hides each section's bare end behind its neighbour, so a car sliding along never catches it.
+	var wall := PackedVector3Array()
+	var lo := Vector3(0, -0.6, 0)
+	var hi := Vector3(0, 5.0, 0)
+	var w_l := c.local(-TUCK, WALL_L - 0.3)
+	var w_r := c.local(-TUCK, WALL_R + 0.3)
+	for i in range(0, SEG + 2):
+		var last := i > SEG
+		var s := L * i / SEG if not last else L + TUCK
+		var out := 0.3 if last else 0.0
+		var x_l := c.local(s, WALL_L - out)
+		var x_r := c.local(s, WALL_R + out)
+		wall.append_array([w_l + lo, x_l + hi, x_l + lo, w_l + lo, w_l + hi, x_l + hi])
+		wall.append_array([w_r + lo, x_r + lo, x_r + hi, w_r + lo, x_r + hi, w_r + hi])
 		w_l = x_l
 		w_r = x_r
-	c.road_shape.set_faces(road)
 	c.wall_shape.set_faces(wall)
 
 

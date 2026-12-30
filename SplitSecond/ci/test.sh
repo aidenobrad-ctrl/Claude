@@ -24,6 +24,7 @@ run "Import" --path . --import
 run "Every script and shader compiles" --path . -s tests/check_scripts.gd
 run "Vehicle physics" --fixed-fps 60 --path . res://tests/physics.tscn
 run "Touch controls and save file" --path . res://tests/controls.tscn
+run "Scoring" --fixed-fps 60 --path . res://tests/scoring.tscn
 run "Garage to run to wreck and back" --fixed-fps 60 --path . res://tests/flow.tscn
 run "Sound" --path . res://tests/audio.tscn
 run "Traffic, starter car" --fixed-fps 60 --path . res://tests/soak.tscn -- minutes=5 seed=11

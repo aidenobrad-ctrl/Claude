@@ -8,6 +8,8 @@ signal again
 
 const NEAR := 1.35                # metres of air between the cars
 const RAZOR := 0.55
+const THREAD := 4.4                # air on the far side when cutting between two cars a lane apart
+const THREAD_T := 0.7
 const MIN_CLOSING := 7.0          # m/s faster than the car being passed
 const FOCUS_MIN := 0.25
 const FOCUS_DRAIN := 0.26         # per real second
@@ -42,6 +44,7 @@ var hit_sum := 0.0
 var hit_at := -10.0
 var last_pass_t := -10.0
 var last_pass_side := 0.0
+var last_pass_gap := 99.0
 var stuck_t := 0.0
 var drift_t := 0.0
 var hints := 0                     # how many first-run tips have been shown
@@ -263,13 +266,15 @@ func _passed(c: TrafficCar, lat: float) -> void:
 	var gap := maxf(c.side_gap, 0.0)
 	var side := signf(lat)
 	Sfx.shot("whoosh", clampf(0.95 - gap * 0.22, 0.15, 0.9) * clampf(car.speed / 60.0, 0.4, 1.1), side * 0.7, randf_range(0.9, 1.12))
-	if gap > NEAR:
+	# Between two cars, one on each side, at least one of them close: that is threading a gap.
+	var both := clock - last_pass_t < THREAD_T and side != last_pass_side and minf(gap, last_pass_gap) <= NEAR and maxf(gap, last_pass_gap) <= THREAD
+	last_pass_t = clock if not both else -10.0
+	last_pass_side = side
+	last_pass_gap = gap
+	if gap > NEAR and not both:
 		score += 40.0 * flow() * multiplier()
 		return
 	var bonus := 2.0 if bending else 1.0
-	var both := clock - last_pass_t < 0.42 and side != last_pass_side
-	last_pass_t = clock
-	last_pass_side = side
 	var kind := "near"
 	var points := 200.0
 	var steps := 1
@@ -333,7 +338,7 @@ func _on_hit(dv: float, other: Node, dir: Vector3) -> void:
 	if t:
 		t.touched = true
 		var kick := (t.linear_velocity - t.cmd_v).length()
-		if kick > 2.2 or dv > 3.0 or t.state == TrafficCar.LOOSE:
+		if kick > 4.2 or dv > 4.6 or t.state == TrafficCar.LOOSE:
 			var first := t.state != TrafficCar.LOOSE
 			t.cut_loose()
 			if first and hit_sum > 3.0:

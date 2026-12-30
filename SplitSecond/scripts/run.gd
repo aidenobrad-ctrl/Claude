@@ -48,6 +48,7 @@ var last_pass_gap := 99.0
 var stuck_t := 0.0
 var drift_t := 0.0
 var hints := 0                     # how many first-run tips have been shown
+var moved := false
 var sim_seed := 0
 var bot: Node                     # tests hang a driver here
 
@@ -142,6 +143,9 @@ func _process(delta: float) -> void:
 	_time(rdt)
 	if not over:
 		_score(delta, rdt)
+		if not moved and car.odometer > 100.0:
+			moved = true
+			print("split second: driven 100 m")
 		if Save.runs < 3 and hints < 2 and not car.wrecked:
 			_hint()
 	_sound()

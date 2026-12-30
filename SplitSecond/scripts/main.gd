@@ -51,6 +51,7 @@ func _swap(next: Node) -> void:
 		Sfx.silence()
 		screen = next
 		add_child(next)
+		print("split second: ", "run" if next is Run else "garage")   # ci/smoke.sh looks for these
 		quality.watch(next)
 		fade.mouse_filter = Control.MOUSE_FILTER_IGNORE)
 	t.tween_interval(0.12)

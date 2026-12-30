@@ -37,26 +37,27 @@ void fragment() {
 	vec4 mid = texture(noise, us * 0.1);
 	float puddle = texture(noise, us * 0.0125 * vec2(3.0, 1.0)).b;
 	// Water gathers in the wheel tracks and along the edges.
-	float lane = fract((c + 8.0) * 0.25);
+	float lane = fract((c + HALF) * 0.25);
 	float track = smoothstep(0.16, 0.0, abs(abs(lane - 0.5) - 0.21));
-	float water = smoothstep(0.38, 0.62, puddle + 0.05 * track + 0.10 * smoothstep(7.6, 9.6, abs(c))) * wet;
+	float water = smoothstep(0.38, 0.62, puddle + 0.05 * track + 0.10 * smoothstep(HALF - 0.4, HALF + 1.6, abs(c))) * wet;
 
 	// Lane paint.
 	float px = fwidth(us.x) * 0.9;
 	float py = fwidth(s);
-	float on_road = step(abs(c), 8.4);
-	float cell = c * 0.25 - round(c * 0.25);
+	float on_road = step(abs(c), HALF + 0.4);
+	float cell = (c + HALF) * 0.25;
+	cell -= round(cell);
 	float dash = clamp((1.75 - abs(mod(s, 10.0) - 5.0)) / max(py, 0.01) + 0.5, 0.0, 1.0);
 	dash = mix(dash, 0.35, smoothstep(4.0, 12.0, py));
-	float paint = stripe(cell * 4.0, 0.075, px) * dash * step(abs(c), 6.0);
-	paint += stripe(abs(c) - 8.0, 0.08, px) * on_road;
+	float paint = stripe(cell * 4.0, 0.075, px) * dash * step(abs(c), HALF - 2.0);
+	paint += stripe(abs(c) - HALF, 0.08, px) * on_road;
 	paint *= 0.72 + 0.35 * mid.a;
-	vec3 paint_col = c < -7.0 ? vec3(0.80, 0.58, 0.16) : vec3(0.74, 0.76, 0.78);
+	vec3 paint_col = c < 1.0 - HALF ? vec3(0.80, 0.58, 0.16) : vec3(0.74, 0.76, 0.78);
 
 	float shade = 0.6 + 0.8 * fine.a * mid.a;
 	vec3 alb = vec3(0.040, 0.042, 0.047) * shade * (1.0 - 0.16 * track);
 	// Joints and patches keep the surface from reading as one flat sheet.
-	float patch_id = floor(s / 26.6667) + floor((c + 8.0) * 0.25) * 7.0;
+	float patch_id = floor(s / 26.6667) + floor((c + HALF) * 0.25) * 7.0;
 	alb *= 0.88 + 0.24 * fract(sin(patch_id * 12.9898) * 43758.5);
 	alb = mix(alb, alb * 0.5, water * 0.8);
 	alb = mix(alb, paint_col, clamp(paint, 0.0, 1.0) * (1.0 - 0.45 * water));

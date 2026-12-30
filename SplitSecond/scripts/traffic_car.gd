@@ -1,10 +1,10 @@
 class_name TrafficCar
 extends RigidBody3D
-## One car in traffic. While it drives, its velocity is steered along the lane; the body is
+## One car in traffic. It keeps to one lane. Its velocity is steered along that lane; the body is
 ## a real rigid body throughout, so a crash trades real momentum with the player's car, and
 ## a hard enough hit cuts it loose to gravity, friction and the walls.
 
-enum { CRUISE, SIGNAL, CHANGE, LOOSE }
+enum { CRUISE, LOOSE }
 
 const KINDS := {
 	"halden-linea": {"mass": 1450.0, "paint": true},
@@ -29,21 +29,15 @@ var z_mid := 0.0
 var active := false
 var state := CRUISE
 var lane := 0
-var to_lane := 0
+var place := 0                    # where it stands in Traffic.cars
+var slot := 0                     # which quarter of the ticks it is stepped on
 var s := 0.0
 var u := 0.0
 var v := 30.0
 var v_want := 30.0
-var nudge := 0.0                  # the wall breaker's push on this driver's speed
 var lane_off := 0.0
-var timer := 0.0
-var signalled := 0.0              # how long the current signal has been on
-var change_t := 0.0
-var change_len := 3.0
-var u_from := 0.0
 var acc := 0.0
 var braking := false
-var blink_dir := 0
 var blink_on := false
 var age := 0.0
 var mat: ShaderMaterial
@@ -53,9 +47,10 @@ var dent_n := 0
 var cmd_v := Vector3.ZERO
 var spin := 0.0
 var wheel_r := 0.33
-var hazard := false
+var fading := 0.0                 # above 0 a wreck is on its way out
+var gone := false
 
-# Near-miss bookkeeping, kept by the run.
+# How closely the player passed it, kept by the run.
 var side_gap := 99.0
 var overlapped := false
 var passed := false
@@ -125,6 +120,10 @@ func setup(car: String) -> void:
 
 func retire() -> void:
 	active = false
+	gone = false
+	if fading > 0.0:
+		fading = 0.0
+		CarVisual.ghostly(mat, false)
 	visible = false
 	freeze = true
 	collision_layer = 0
@@ -138,23 +137,18 @@ func launch(road: Road, at_s: float, in_lane: int, speed: float, rng: RandomNumb
 	visible = true
 	state = CRUISE
 	lane = in_lane
-	to_lane = in_lane
 	s = at_s
 	lane_off = rng.randf_range(-0.22, 0.22)
 	u = Road.lane_u(lane) + lane_off
 	v = speed
 	v_want = speed
-	nudge = 0.0
-	timer = rng.randf_range(2.0, 9.0)
-	signalled = 0.0
+	slot = rng.randi() % 4
 	acc = 0.0
 	age = 0.0
-	hazard = false
 	side_gap = 99.0
 	overlapped = false
 	passed = false
 	touched = false
-	blink_dir = 0
 	blink_on = false
 	braking = false
 	dent_n = 0
@@ -185,64 +179,48 @@ func launch(road: Road, at_s: float, in_lane: int, speed: float, rng: RandomNumb
 func drive(road: Road, dt: float) -> void:
 	v = maxf(0.0, v + acc * dt)
 	s += v * dt
-	if state == CHANGE:
-		change_t += dt / change_len
-		var t := clampf(change_t, 0.0, 1.0)
-		var e := t * t * (3.0 - 2.0 * t)
-		u = lerpf(u_from, Road.lane_u(to_lane) + lane_off, e)
-		if change_t >= 1.0:
-			state = CRUISE
-			lane = to_lane
-			timer = 4.0 + fposmod(s, 7.0)
 	var ahead := 0.10
-	var goal := road.frame(s + v * ahead, u if state != CHANGE else u + _lat_v() * ahead)
+	var goal := road.frame(s + v * ahead, u)
 	var here := global_transform
 	cmd_v = (goal.origin - here.origin) / ahead
 	if cmd_v.length() > v + 12.0:
 		cmd_v = cmd_v.normalized() * (v + 12.0)
 	linear_velocity = cmd_v
-	var yaw := Basis(goal.basis.y, -atan2(_lat_v(), maxf(v, 8.0))) * goal.basis
-	var q := (yaw * here.basis.inverse()).get_rotation_quaternion()
+	var q := (goal.basis * here.basis.inverse()).get_rotation_quaternion()
 	var angle := q.get_angle()
 	if angle > PI:
 		angle -= TAU
 	angular_velocity = q.get_axis() * angle * 8.0 if absf(angle) > 0.0004 else Vector3.ZERO
 
 
-func _lat_v() -> float:
-	if state != CHANGE:
-		return 0.0
-	var t := clampf(change_t, 0.0, 1.0)
-	return (Road.lane_u(to_lane) + lane_off - u_from) * 6.0 * t * (1.0 - t) / change_len
-
-
-func set_blink(dir: int) -> void:
-	blink_dir = dir
-	signalled = 0.0
-
-
 func lights(dt: float, player_near: bool) -> void:
 	age += dt
-	if age < 1.2 and state != LOOSE:
-		fx.set_shader_parameter("reveal", minf(1.0, age))
-	if blink_dir != 0 or hazard:
-		signalled += dt
-		var on := fposmod(signalled, 0.72) < 0.40
+	if state == LOOSE:
+		# Hazards on; then the wreck clears off the road so it never blocks a lane for good.
+		var on := fposmod(age, 0.72) < 0.40
 		if on != blink_on:
 			blink_on = on
-			var b := (2.0 if hazard else float(blink_dir)) if on else 0.0
-			mat.set_shader_parameter("blink", b)
-			fx.set_shader_parameter("blink", b)
-	elif blink_on:
-		blink_on = false
-		mat.set_shader_parameter("blink", 0.0)
-		fx.set_shader_parameter("blink", 0.0)
-	var b := acc < -1.6 and state != LOOSE
+			mat.set_shader_parameter("blink", 2.0 if on else 0.0)
+			fx.set_shader_parameter("blink", 2.0 if on else 0.0)
+		if fading > 0.0:
+			fading += dt / 0.8
+			mat.set_shader_parameter("ghost", maxf(0.0, 1.0 - fading))
+			fx.set_shader_parameter("reveal", maxf(0.0, 1.0 - fading))
+			gone = fading >= 1.0
+		elif age > 6.0 or (age > 3.2 and linear_velocity.length() < 4.0):
+			fading = 0.01
+			collision_layer = 0
+			collision_mask = 1 | 2
+			CarVisual.ghostly(mat, true, 1.0)
+		return
+	if age < 1.2:
+		fx.set_shader_parameter("reveal", minf(1.0, age))
+	var b := acc < -1.6
 	if b != braking:
 		braking = b
 		mat.set_shader_parameter("brake", 1.0 if b else 0.0)
 		fx.set_shader_parameter("brake", 1.0 if b else 0.0)
-	if player_near and state != LOOSE:
+	if player_near:
 		spin = fposmod(spin - v / wheel_r * dt, TAU)
 		mat.set_shader_parameter("spin", spin)
 
@@ -253,8 +231,10 @@ func cut_loose() -> void:
 		return
 	state = LOOSE
 	age = 0.0
-	hazard = true
 	acc = 0.0
+	mat.set_shader_parameter("brake", 0.0)
+	fx.set_shader_parameter("brake", 0.0)
+	fx.set_shader_parameter("ground", 0.0)
 	gravity_scale = 1.0
 	linear_damp = 0.05
 	angular_damp = 0.25

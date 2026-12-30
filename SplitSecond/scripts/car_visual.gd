@@ -21,6 +21,8 @@ var flame_mat: ShaderMaterial
 var flame: MeshInstance3D
 var lamps: Array[SpotLight3D] = []
 var flame_power := 0.0
+var dents: Array[Vector4] = [Vector4.ZERO, Vector4.ZERO, Vector4.ZERO, Vector4.ZERO]
+var dent_n := 0
 var spin := 0.0
 
 
@@ -218,8 +220,30 @@ func set_head(level: float) -> void:
 	ground_mat.set_shader_parameter("head", 0.0 if lamps.size() > 0 else level)
 
 
-func set_dents(d: Array[Vector4]) -> void:
-	mat.set_shader_parameter("dent", d)
+## See-through on or off. `level` is how much of the car is drawn.
+static func ghostly(m: ShaderMaterial, on: bool, level := 0.6) -> void:
+	m.shader = load("res://shaders/car_ghost.gdshader" if on else "res://shaders/car.gdshader")
+	if on:
+		m.set_shader_parameter("ghost", level)
+
+
+func set_ghost(on: bool) -> void:
+	if mat:
+		ghostly(mat, on)
+
+
+## Crumples the body at a point in the world. It remembers the last four blows.
+func add_dent(world_point: Vector3, depth: float) -> void:
+	var p := to_local(world_point)
+	var w := float(meta["width"]) * 0.5
+	dents[dent_n % 4] = Vector4(clampf(p.x, -w, w), clampf(p.y, 0.35, 0.9), clampf(p.z, float(meta["z_front"]), float(meta["z_rear"])), clampf(depth, 0.05, 0.36))
+	dent_n += 1
+	mat.set_shader_parameter("dent", dents)
+
+
+func clear_dents() -> void:
+	dents = [Vector4.ZERO, Vector4.ZERO, Vector4.ZERO, Vector4.ZERO]
+	mat.set_shader_parameter("dent", dents)
 
 
 ## lift: how far the wheel has moved up from its design height.

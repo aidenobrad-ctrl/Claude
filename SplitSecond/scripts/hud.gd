@@ -1,7 +1,7 @@
 class_name Hud
 extends CanvasLayer
-## What the driver sees over the road: speed and revs, score and combo, callouts, the pause
-## menu and the results.
+## What the driver sees over the road: the score with its multipliers top centre, speed and revs
+## at the bottom, the pause menu and the results.
 
 var run: Run
 var root: Control
@@ -9,11 +9,9 @@ var pad: TouchPad
 var veil: ColorRect
 var veil_mat: ShaderMaterial
 var dash: Dash
-var score_l: Label
-var combo_l: Label
-var combo_bar: ColorRect
-var combo_box: Control
+var tally: Tally
 var dist_l: Label
+var black: ColorRect
 var big: Label
 var small: Label
 var call_box: Control
@@ -21,12 +19,8 @@ var call_t := 0.0
 var call_len := 1.0
 var call_scale := 1.0
 var menu: Control
-var gain := 0.0
 var danger := 0.0
 var clock := 0.0
-var shown_score := 0.0
-var combo_pop := 0.0
-var boxed := ""
 
 
 func _ready() -> void:
@@ -56,35 +50,24 @@ func _ready() -> void:
 	pad.focus_tapped.connect(func() -> void: run.use_focus())
 
 	var ins := Ui.safe_insets(root)
-	score_l = Ui.label("0", 58, Ui.WHITE, Ui.heavy())
-	score_l.position = Vector2(ins.x + 10, ins.y - 8)
-	root.add_child(score_l)
-	combo_box = Control.new()
-	combo_box.position = Vector2(ins.x + 10, ins.y + 58)
-	combo_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(combo_box)
-	combo_l = Ui.label("", 40, Ui.CYAN, Ui.heavy())
-	combo_l.position = Vector2(0, -4)
-	combo_box.add_child(combo_l)
-	var track := ColorRect.new()
-	track.color = Color(1, 1, 1, 0.13)
-	track.size = Vector2(190, 5)
-	track.position = Vector2(0, 48)
-	track.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	combo_box.add_child(track)
-	combo_bar = ColorRect.new()
-	combo_bar.color = Ui.CYAN
-	combo_bar.size = Vector2(190, 5)
-	combo_bar.position = Vector2(0, 48)
-	combo_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	combo_box.add_child(combo_bar)
-	combo_box.visible = false
+	tally = Tally.new()
+	tally.run = run
+	tally.top = ins.y
+	root.add_child(tally)
 	dist_l = Ui.label("", 24, Ui.GREY)
+	dist_l.position = Vector2(ins.x + 10, ins.y - 2)
+	dist_l.add_theme_color_override("font_outline_color", Color(0.01, 0.015, 0.03, 0.75))
+	dist_l.add_theme_constant_override("outline_size", 6)
 	root.add_child(dist_l)
+	black = ColorRect.new()
+	black.color = Color(0.01, 0.012, 0.018, 0.0)
+	black.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	black.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(black)
 
 	call_box = Control.new()
 	call_box.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
-	call_box.position = Vector2(root.size.x * 0.5, 120)
+	call_box.position = Vector2(root.size.x * 0.5, 190)
 	call_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(call_box)
 	big = Ui.label("", 62, Ui.WHITE, Ui.heavy())
@@ -103,7 +86,7 @@ func _ready() -> void:
 func _camera() -> void:
 	var n := run.cam.cycle()
 	Save.set_opt("camera", run.cam.mode)
-	callout(n, "", Ui.WHITE, 0.62)
+	callout(n, "", Ui.WHITE, 0.5)
 	Sfx.shot("tick", 0.5)
 
 
@@ -115,26 +98,27 @@ func callout(text: String, note: String, color: Color, size: float, seconds := 0
 	call_len = seconds if seconds > 0.0 else (1.15 if size < 1.1 else 1.6)
 	call_scale = size
 	call_box.visible = true
-	boxed = ""
 
 
-## A callout that stays while something goes on.
-func hold_callout(text: String, note: String) -> void:
-	if boxed != text:
-		callout(text, note, Ui.CYAN, 0.8)
-		boxed = text
-	small.text = note
-	call_t = minf(call_t, 0.35)
+func gain(points: float) -> void:
+	tally.add(points)
 
 
-func pulse(k: float) -> void:
-	gain = maxf(gain, k)
-	combo_pop = 1.0
+func combo_gone() -> void:
+	tally.flash = 1.0
+	danger = maxf(danger, 0.35)
 
 
-func combo_lost(by_hit: bool) -> void:
-	if by_hit:
-		callout("COMBO LOST", "", Ui.RED, 0.8)
+func saved() -> void:
+	tally.saved_t = 1.3
+	Sfx.shot("chime", 0.25)
+
+
+## A cut to black that lifts at once, while the car is put back on the road.
+func blink() -> void:
+	black.color.a = 1.0
+	tally.reset()
+	call_box.visible = false
 
 
 func nudge_focus() -> void:
@@ -143,47 +127,35 @@ func nudge_focus() -> void:
 
 func refresh(dt: float) -> void:
 	clock += dt
-	gain = maxf(0.0, gain - dt * 2.6)
 	danger = maxf(0.0, danger - dt * 1.3)
-	combo_pop = maxf(0.0, combo_pop - dt * 4.0)
-	shown_score = lerpf(shown_score, run.score, 1.0 - exp(-dt * 12.0))
-	if run.score - shown_score < 1.0:
-		shown_score = run.score
-	score_l.text = Ui.commas(int(shown_score))
-	combo_box.visible = run.combo > 0
-	if run.combo > 0:
-		combo_l.text = "x%.2f" % run.multiplier()
-		combo_l.scale = Vector2.ONE * (1.0 + combo_pop * 0.22)
-		combo_bar.size.x = 190.0 * clampf(run.combo_t / run.combo_len, 0.0, 1.0)
-	dist_l.text = Ui.distance_text(run.car.odometer)
-	dist_l.position = score_l.position + Vector2(2, 118 if run.combo > 0 else 66)
+	black.color.a = maxf(0.0, black.color.a - dt * 2.6)
+	tally.refresh(dt)
+	dist_l.text = "BEST  %s\n%s" % [Ui.commas(maxi(Save.best_score, int(run.score))), Ui.distance_text(run.car.odometer)]
+	if run.lost_t > 0.0:
+		call_box.visible = false    # nothing may cover the RECOVER bar
 	if call_box.visible:
 		call_t += dt
 		var t := call_t / call_len
-		call_box.position = Vector2(root.size.x * 0.5, 104.0 - 16.0 * smoothstep(0.7, 1.0, t))
-		var pop := 1.0 + 0.35 * exp(-call_t * 16.0)
-		call_box.scale = Vector2.ONE * call_scale * pop
+		call_box.position = Vector2(root.size.x * 0.5, 178.0 - 16.0 * smoothstep(0.7, 1.0, t))
+		call_box.scale = Vector2.ONE * call_scale
 		call_box.modulate.a = clampf(call_t * 14.0, 0.0, 1.0) * (1.0 - smoothstep(0.7, 1.0, t))
 		if t >= 1.0:
 			call_box.visible = false
-			boxed = ""
 	var fast := clampf((run.car.speed - 45.0) / 45.0, 0.0, 1.0)
-	var on := run.cam.focus > 0.01 or fast > 0.01 or gain > 0.01 or danger > 0.01
+	var on := run.cam.focus > 0.01 or fast > 0.01 or danger > 0.01
 	veil.visible = on
 	if on:
 		veil_mat.set_shader_parameter("focus", run.cam.focus)
 		veil_mat.set_shader_parameter("speed", fast)
-		veil_mat.set_shader_parameter("gain", gain)
 		veil_mat.set_shader_parameter("danger", danger)
 		veil_mat.set_shader_parameter("clock", fposmod(clock, 1000.0))
 		veil_mat.set_shader_parameter("aspect", root.size.x / maxf(root.size.y, 1.0))
 	pad.set_focus(run.focus, run.bending, dt)
-	pad.modulate.a = move_toward(pad.modulate.a, 0.0 if run.car.wrecked else 1.0, dt * 3.0)
 	dash.queue_redraw()
 
 
 func toggle_pause() -> void:
-	if run.over or run.wreck_t >= 0.0:
+	if run.over:
 		return
 	if menu:
 		_close_menu()
@@ -210,10 +182,14 @@ func toggle_pause() -> void:
 	var opts := Ui.button("SETTINGS", _open_settings, 28)
 	opts.custom_minimum_size.y = 62
 	v.add_child(opts)
-	var again := Ui.button("RESTART", func() -> void: run.again.emit(), 28)
+	var again := Ui.button("RESTART", func() -> void:
+		run._bank(true)
+		run.again.emit(), 28)
 	again.custom_minimum_size.y = 62
 	v.add_child(again)
-	var quit := Ui.button("BANK SCORE & EXIT", func() -> void: run.retire(), 28)
+	var quit := Ui.button("END RUN", func() -> void:
+		_close_menu()
+		run.finish(), 28)
 	quit.custom_minimum_size.y = 62
 	v.add_child(quit)
 
@@ -252,14 +228,14 @@ static func _centre(parent: Control, child: Control) -> void:
 	cc.add_child(child)
 
 
-func show_results(earned: int) -> void:
+func show_results() -> void:
 	pad.live = false
 	pad.visible = false
 	pad.release_all()
 	dash.visible = false
-	combo_box.visible = false
+	tally.visible = false
 	dist_l.visible = false
-	score_l.visible = false
+	call_box.visible = false
 	Sfx.engine_on = false
 	menu = _shade()
 	menu.modulate.a = 0.0
@@ -270,11 +246,10 @@ func show_results(earned: int) -> void:
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 8)
 	p.add_child(v)
-	var best := int(run.score) >= Save.best_score and run.score > 0.0
-	var head := Ui.label("NEW BEST" if best else "WRECKED", 34, Ui.CYAN if best else Ui.RED, Ui.heavy())
+	var head := Ui.label("NEW BEST" if run.new_best else "BEST THIS SESSION", 34, Ui.CYAN if run.new_best else Ui.GREY, Ui.heavy())
 	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(head)
-	var sc := Ui.label(Ui.commas(int(run.score)), 92, Ui.WHITE, Ui.heavy())
+	var sc := Ui.label(Ui.commas(run.best_go), 92, Ui.WHITE, Ui.heavy())
 	sc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(sc)
 	var grid := GridContainer.new()
@@ -284,8 +259,8 @@ func show_results(earned: int) -> void:
 	v.add_child(grid)
 	var rows := [
 		["DISTANCE", Ui.distance_text(run.car.odometer)], ["TOP SPEED", Ui.speed_text(run.top_speed) + " " + Ui.speed_unit()],
-		["BEST COMBO", "x%.2f" % minf(1.0 + run.best_combo * 0.25, 12.0)], ["BEST SCORE", Ui.commas(Save.best_score)],
-		["NEAR MISSES", str(run.near_count)], ["RAZOR CUTS", str(run.razor_count)], ["GAPS THREADED", str(run.split_count)], ["CREDITS", "+" + Ui.commas(earned)],
+		["TOP COMBO", "x%.1f" % run.best_combo], ["BEST SCORE", Ui.commas(Save.best_score)],
+		["CARS PASSED", str(run.passes)], ["CLOSE ONES", str(run.close_count)], ["SAVES", str(run.saves)], ["CREDITS", "+" + Ui.commas(run.earned)],
 	]
 	for r: Array in rows:
 		var cell := PanelContainer.new()
@@ -310,8 +285,84 @@ func show_results(earned: int) -> void:
 	var a := Ui.button("RUN IT BACK", func() -> void: run.again.emit(), 38, true)
 	a.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h.add_child(a)
-	if earned > 0:
+	if run.earned > 0:
 		Sfx.shot("buy", 0.6)
+
+
+## The score, top centre, the way street servers show it: points, and under them what multiplies
+## the next pass. New points tick up beside it. Below, when it matters: recover, or ghost.
+class Tally:
+	extends Control
+	var run: Run
+	var top := 14.0
+	var shown := 0.0
+	var fresh := 0.0               # points still being added up beside the score
+	var fresh_t := 9.0
+	var flash := 0.0               # red, when a touch ends the combo
+	var saved_t := 0.0
+	var shade := Color(0.01, 0.015, 0.03, 0.75)
+
+	func _ready() -> void:
+		set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func add(points: float) -> void:
+		fresh = points if fresh_t > 1.1 else fresh + points
+		fresh_t = 0.0
+
+	func reset() -> void:
+		shown = 0.0
+		fresh_t = 9.0
+
+	func refresh(dt: float) -> void:
+		shown = lerpf(shown, run.score, 1.0 - exp(-dt * 12.0))
+		if absf(run.score - shown) < 1.0:
+			shown = run.score
+		fresh_t += dt
+		flash = maxf(0.0, flash - dt * 1.4)
+		saved_t = maxf(0.0, saved_t - dt)
+		queue_redraw()
+
+	func _words(font: Font, at: Vector2, text: String, size_px: int, color: Color, align := HORIZONTAL_ALIGNMENT_LEFT, w := -1.0, line := 8) -> void:
+		draw_string_outline(font, at, text, align, w, size_px, line, Color(shade, shade.a * color.a))
+		draw_string(font, at, text, align, w, size_px, color)
+
+	func _chip(x: float, y: float, w: float, name_: String, value: String, color: Color, fill := -1.0, alarm := 0.0) -> void:
+		draw_rect(Rect2(x, y, w, 34), Color(0.03, 0.036, 0.048, 0.62).lerp(Color(Ui.RED, 0.75), alarm))
+		draw_string(Ui.semi(), Vector2(x + 10, y + 24), name_, HORIZONTAL_ALIGNMENT_LEFT, -1, 19, Ui.GREY.lerp(Ui.WHITE, alarm))
+		draw_string(Ui.bold(), Vector2(x, y + 26), value, HORIZONTAL_ALIGNMENT_RIGHT, w - 10, 27, color)
+		if fill >= 0.0:
+			draw_rect(Rect2(x, y + 31, w * clampf(fill, 0.0, 1.0), 3), Ui.CYAN)
+
+	func _draw() -> void:
+		if run == null or run.car == null:
+			return
+		var mid := size.x * 0.5
+		var ghost := run.car.ghost
+		var points := Ui.commas(int(shown))
+		var heavy := Ui.heavy()
+		_words(heavy, Vector2(mid - 300, top + 48), points, 64, Color(Ui.WHITE, 0.45 if ghost else 1.0), HORIZONTAL_ALIGNMENT_CENTER, 600, 10)
+		if fresh_t < 1.5 and fresh >= 1.0:
+			var half_w := heavy.get_string_size(points, HORIZONTAL_ALIGNMENT_LEFT, -1, 64).x * 0.5
+			_words(Ui.bold(), Vector2(mid + half_w + 16, top + 44), "+" + Ui.commas(int(fresh)), 32, Color(Ui.CYAN, 1.0 - smoothstep(1.0, 1.5, fresh_t)))
+		var y := top + 62
+		var chips := 3 if run.bending else 2
+		var x := mid - chips * 70.0 + 3
+		_chip(x, y, 134, "SPEED", "x%.1f" % run.speed_mult(), Ui.WHITE)
+		_chip(x + 140, y, 134, "COMBO", "x%.1f" % run.combo, Ui.CYAN if run.combo > 1.05 else Ui.WHITE, run.combo_t / run.combo_len if run.combo > 1.0 else -1.0, flash)
+		if run.bending:
+			_chip(x + 280, y, 134, "SPLIT", "x2.0", Ui.CYAN)
+		if run.lost_t > 0.7 and not ghost:
+			_status(mid, y + 50, "RECOVER", 1.0 - run.lost_t / Run.RECOVER_T, Ui.RED)
+		elif ghost:
+			_status(mid, y + 50, "GHOST", maxf(run.ghost_t, 0.0) / Run.GHOST_T, Ui.CYAN)
+		elif saved_t > 0.0:
+			_words(Ui.bold(), Vector2(mid - 100, y + 72), "SAVED IT", 28, Color(Ui.CYAN, minf(saved_t * 3.0, 1.0)), HORIZONTAL_ALIGNMENT_CENTER, 200)
+
+	func _status(mid: float, y: float, word: String, left: float, color: Color) -> void:
+		_words(Ui.bold(), Vector2(mid - 120, y + 22), word, 28, color, HORIZONTAL_ALIGNMENT_CENTER, 240)
+		draw_rect(Rect2(mid - 110, y + 31, 220, 6), Color(1, 1, 1, 0.16))
+		draw_rect(Rect2(mid - 110, y + 31, 220.0 * clampf(left, 0.0, 1.0), 6), color)
 
 
 ## Speed, gear, revs and boost along the bottom.

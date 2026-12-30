@@ -10,8 +10,6 @@ var car: PlayerCar
 var mode := CHASE
 var trauma := 0.0
 var focus := 0.0                  # 0..1, how deep into bullet time
-var crash := 0.0                  # 0..1, crash view
-var crash_yaw := 0.0
 var yaw := 0.0
 var pitch := 0.0
 var sway := 0.0
@@ -61,46 +59,44 @@ func _process(delta: float) -> void:
 	var m: Dictionary = car.meta
 	var heading := -t.basis.z
 	var car_yaw := atan2(heading.x, -heading.z)
-	g_lag = lerpf(g_lag, car.lat_g, ease_to(5.0, dt))
+	g_lag = lerpf(g_lag, car.lat_g, ease_to(7.0, dt))
 
-	if mode == CHASE or crash > 0.01:
+	if mode == CHASE:
 		# Look where the car is going, not just where it points, so slides read as slides.
 		var aim := car_yaw
 		if flat.length() > 6.0:
-			aim = lerp_angle(car_yaw, atan2(flat.x, -flat.z), 0.62)
+			aim = lerp_angle(car_yaw, atan2(flat.x, -flat.z), 0.72)
 		var slope := asin(clampf(car.road.pr_g, -0.2, 0.2)) if car.road else 0.0
 		if not settled:
 			yaw = aim
 			pitch = slope
 			back = 0.0
 			settled = true
-		yaw = lerp_angle(yaw, aim, ease_to(9.0, dt))
+		# It trails the car a little, so you see the nose go in before the view comes round.
+		yaw = lerp_angle(yaw, aim, ease_to(6.8, dt))
 		pitch = lerpf(pitch, slope, ease_to(5.0, dt))
-		sway = lerpf(sway, -g_lag * 0.34, ease_to(4.5, dt))
+		sway = lerpf(sway, -g_lag * 0.50, ease_to(5.0, dt))
 		lift = lerpf(lift, -car.long_g * 0.05, ease_to(5.0, dt))
 		back = lerpf(back, clampf(car.long_g, -1.2, 1.2) * 0.34, ease_to(3.2, dt))
-		bank = lerpf(bank, -g_lag * 0.022, ease_to(4.0, dt))
+		bank = lerpf(bank, -g_lag * 0.036, ease_to(5.0, dt))
 		var length := float(m["length"])
 		var dist := length * 0.5 + 3.05 + fast * 0.55 + back - focus * 0.75
 		var high := 1.62 + float(m["height"]) * 0.28 - fast * 0.12 + lift - focus * 0.28
-		var look_yaw := yaw + crash * crash_yaw
-		dist += crash * 1.6
-		high += crash * 0.5
-		var f := Vector3(sin(look_yaw) * cos(pitch), sin(pitch), -cos(look_yaw) * cos(pitch))
-		var r := Vector3(cos(look_yaw), 0, sin(look_yaw))
+		var f := Vector3(sin(yaw) * cos(pitch), sin(pitch), -cos(yaw) * cos(pitch))
+		var r := Vector3(cos(yaw), 0, sin(yaw))
 		var centre := t.origin + Vector3(0, float(m["height"]) * 0.5, 0)
 		var pos := centre - f * dist + Vector3.UP * (high - float(m["height"]) * 0.5) + r * sway
 		pos.y = maxf(pos.y, (car.road.pr_y if car.road else 0.0) + 0.45)
-		var target := centre + f * lerpf(7.5, 0.0, crash) + Vector3.UP * 0.30 + r * sway * 0.35
+		var target := centre + f * 7.5 + Vector3.UP * 0.30 + r * sway * 0.35
 		look_at_from_position(pos, target, Vector3.UP.rotated(f, bank))
-		view = lerpf(view, lerpf(60.0, 87.0, pow(minf(fast, 1.0), 1.25)) - focus * 9.0 - crash * 10.0 + clampf(car.long_g, 0.0, 1.0) * 2.5, ease_to(5.0, dt))
+		view = lerpf(view, lerpf(60.0, 87.0, pow(minf(fast, 1.0), 1.25)) - focus * 9.0 + clampf(car.long_g, 0.0, 1.0) * 2.5, ease_to(5.0, dt))
 	else:
 		var p := Vector3(0, float(m["hood_y"]) + 0.27, float(m["cowl_z"]) - 0.02)
 		if mode == BUMPER:
 			p = Vector3(0, 0.50, float(m["z_front"]) - 0.10)
 		var b := t.basis
 		var ahead := -b.z
-		var tilt := -g_lag * 0.012
+		var tilt := -g_lag * 0.020
 		global_transform = Transform3D(b.rotated(ahead, tilt).orthonormalized(), t * p)
 		rotate_object_local(Vector3.RIGHT, -0.045 if mode == HOOD else 0.0)
 		view = lerpf(view, lerpf(66.0, 94.0 if mode == BUMPER else 88.0, minf(fast, 1.0)) - focus * 8.0, ease_to(6.0, dt))

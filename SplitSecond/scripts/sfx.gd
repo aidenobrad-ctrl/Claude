@@ -1,7 +1,7 @@
 extends Node
 ## All of the game's sound, synthesised live into an AudioStreamGenerator on its own thread.
 ## Autoloaded as Sfx. The run feeds it physics (revs, load, boost, speed, slide); one-shots
-## (blow-off, near-miss whoosh, crash, clicks) are mixed on top. Nothing here is a recording.
+## (blow-off, close-pass whoosh, crash, clicks) are mixed on top. Nothing here is a recording.
 ##
 ## Muting stops the player altogether. The game never asks Android for audio focus, so the
 ## music the player already has running keeps going either way.

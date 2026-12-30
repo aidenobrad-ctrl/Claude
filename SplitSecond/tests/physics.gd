@@ -214,7 +214,7 @@ func _bench(id: String, levels: Dictionary, label: String) -> void:
 		line += "  | wall %d: dv %.1f left %d km/h tilt %.0f slip %.0f high %.2f" % [int(angle), hits[1], int(car.speed * 3.6), rad_to_deg(acos(clampf(tip, -1.0, 1.0))), rad_to_deg(slip), high]
 		check(hits[0] > 0, "never notices the wall")
 		check(tip > 0.93, "climbs the wall")
-		check(car.road_u < Road.WALL_R, "goes through the wall")
+		check(car.road_u < Road.wall_r, "goes through the wall")
 		if angle < 14.0:
 			check(car.speed > 35.0, "a scrape stops it")
 			check(slip < 0.6, "a scrape spins it: %.0f deg" % rad_to_deg(slip))

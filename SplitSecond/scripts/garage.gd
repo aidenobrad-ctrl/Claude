@@ -31,6 +31,10 @@ var note_t := 0.0
 var sound_b: Button
 var preview_paint := ""
 var preview_glow := ""
+var route_b: Button
+var route_pic: TextureRect
+var route_name: Label
+var route_note: Label
 
 
 func _ready() -> void:
@@ -68,7 +72,7 @@ func _ready() -> void:
 
 func go_back() -> void:
 	for c in root.get_children():
-		if c is SettingsPanel:
+		if c is SettingsPanel or c is RoutePanel:
 			c.queue_free()
 			return
 	Save.save_game()
@@ -160,6 +164,39 @@ func _ui() -> void:
 		lv.add_child(row)
 		bars[k] = fill
 
+	# Under it: where to drive.
+	route_b = Button.new()
+	route_b.focus_mode = Control.FOCUS_NONE
+	route_b.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	route_b.offset_left = ins.x
+	route_b.offset_right = ins.x + 322
+	route_b.offset_bottom = -ins.w - 6
+	route_b.offset_top = route_b.offset_bottom - 112
+	for k in ["normal", "hover"]:
+		route_b.add_theme_stylebox_override(k, Ui.box(Ui.PANEL, Color(Ui.BLUE, 0.7), 2, 8, 0))
+	route_b.pressed.connect(func() -> void:
+		Sfx.shot("tick", 0.5)
+		root.add_child(RoutePanel.new()))
+	root.add_child(route_b)
+	route_pic = TextureRect.new()
+	route_pic.position = Vector2(8, 8)
+	route_pic.size = Vector2(122, 96)
+	route_pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	route_pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	route_pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	route_b.add_child(route_pic)
+	var hint := Ui.label("CHOOSE ROAD", 19, Ui.CYAN)
+	hint.position = Vector2(142, 8)
+	route_b.add_child(hint)
+	route_name = Ui.label("", 28, Ui.WHITE, Ui.heavy())
+	route_name.position = Vector2(142, 30)
+	route_b.add_child(route_name)
+	route_note = Ui.label("", 21, Ui.GREY)
+	route_note.position = Vector2(142, 68)
+	route_b.add_child(route_note)
+	Save.changed.connect(_show_route)
+	_show_route()
+
 	# Right: the shop.
 	var right := PanelContainer.new()
 	right.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
@@ -227,6 +264,13 @@ func _ui() -> void:
 	note_l.modulate.a = 0.0
 	root.add_child(note_l)
 	_show_sound()
+
+
+func _show_route() -> void:
+	var p := Places.get_place(Save.opt("map"))
+	route_pic.texture = load("res://assets/tex/map_%s.webp" % p["id"])
+	route_name.text = p["name"]
+	route_note.text = "%d LANES   %s" % [Save.opt("lanes"), Traffic.LEVELS[Save.opt("traffic")]["name"]]
 
 
 func _show_sound() -> void:

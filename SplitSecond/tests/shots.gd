@@ -50,6 +50,8 @@ func _go() -> void:
 			if what == "garage_glow":
 				g.tab = 2
 				g._show_shop()
+			if what == "garage_route":
+				g.root.add_child(RoutePanel.new())
 			if what == "garage_settings":
 				g.root.add_child(SettingsPanel.new())
 			g.turn = float(args.get("turn", "2.5"))
@@ -65,6 +67,7 @@ func _go() -> void:
 func _run(what: String, q: Quality) -> void:
 	var r := Run.new()
 	r.sim_seed = int(args.get("seed", "3"))
+	r.sim_route = [int(args.get("map", "0")), int(args.get("lanes", "4")), int(args.get("traffic", "1"))]
 	var b := Bot.new()
 	b.top = float(args.get("top", "62"))
 	r.bot = b
@@ -74,32 +77,45 @@ func _run(what: String, q: Quality) -> void:
 	r.cam.mode = 1 if what == "hood" else (2 if what == "bumper" else 0)
 	var until := float(args.get("at", "6"))
 	r.car.odometer = float(args.get("odo", "0"))
+	# Drawing in software is slow, so only the last stretch before the picture is drawn.
+	# With the interface showing, Vulkan draws every frame whatever this says, so hide that too.
+	RenderingServer.render_loop_enabled = false
+	r.hud.visible = false
 	while r.clock < until:
+		if r.clock > until - 0.5 and not RenderingServer.render_loop_enabled:
+			RenderingServer.render_loop_enabled = true
+			r.hud.visible = not args.has("clean")
 		await get_tree().process_frame
 	if what == "focus":
 		r.focus = 0.9
-		r.combo = 7
-		r.combo_t = 4.0
+		r.combo = 3.4
+		r.combo_t = 3.0
 		r.use_focus()
 		await wait(0.8)
 	if what == "crash":
+		# Straight into the back of someone, with nobody at the wheel: lost, then the ghost.
 		r.bot = null
 		for c in r.traffic.cars:
 			if c.s > r.car.road_s + 30.0:
 				r.car.place(c.s - 16.0, c.u + 0.7, 62.0)
 				break
-		r.car.in_steer = 0.0
-		var t := 0.0
-		while not r.car.wrecked and t < 3.0:
-			await get_tree().process_frame
-			t += 0.016
-		for i in 4:
-			await wait(0.45)
-			await snap("crash%d" % i)
+		r.pad.live = false
+		for i in int(args.get("frames", "0")):
+			await snap("after%d" % i)
+			print("car ", r.car.global_position, " seen at ", r.car.get_global_transform_interpolated().origin, " cam ", r.cam.global_position, " visible ", r.car.is_visible_in_tree())
+		await wait(0.5)
+		await snap("crash0")
+		r.car.angular_velocity.y = 3.0
+		await wait(1.6)
+		await snap("crash1")
+		r.lost_t = 5.1
+		await wait(1.2)
+		await snap("crash2")
 	elif what == "results":
 		r.score = 48210.0
-		r.best_combo = 14
-		r.near_count = 12
+		r.best_combo = 6.4
+		r.close_count = 12
+		r.passes = 61
 		r.finish()
 		await wait(1.0)
 		await snap(what)
@@ -109,7 +125,10 @@ func _run(what: String, q: Quality) -> void:
 		await snap(what)
 		get_tree().paused = false
 	else:
-		await snap(what)
+		if args.has("clean"):
+			r.hud.visible = false
+			await wait(0.1)
+		await snap(what + str(args.get("tag", "")))
 	r.queue_free()
 	await wait(0.2)
 	Engine.time_scale = 1.0

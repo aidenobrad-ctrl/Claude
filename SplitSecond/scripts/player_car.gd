@@ -16,11 +16,12 @@ const MOUNT := 0.34               # strut top above the hub
 const DROOP := 0.10
 const BUMP := 0.075               # travel before the bump stop
 const SLIP_X := 0.095             # slip ratio at peak grip
-const SLIP_Y := 0.135             # slip angle (tan) at peak grip
+const SLIP_Y := 0.115             # slip angle (tan) at peak grip
 const PAC_B := 1.885
 const PAC_C := 1.45
 const MIN_V := 5.0
 const STEER_LOCK := 0.60
+const TAIL := 0.26                # rad the tail steps out under full power in a full-grip corner
 const AIR := 1.2
 const G := 9.81
 
@@ -54,7 +55,9 @@ var lat_g := 0.0
 var long_g := 0.0
 var drifting := 0.0
 var grounded := 0
-var wrecked := false
+var ghost := false                # passes through traffic for a moment after a restart
+var daze := 0.0                   # 1 right after a hard hit: less grip, no driver aids
+var squeal := 0.0                 # 0..1, tyres working near their limit
 var braking := false
 
 var spec := {}
@@ -83,6 +86,9 @@ var last_force := Vector3.ZERO
 var have_last := false
 var hit_cool := 0.0
 var grip_scale := 1.0
+var nose_load := 1.0              # weight on the front tyres, 1 = cruising
+var rear_drive := 0.0             # how much of the rear tyres' grip the engine is asking for
+var tail_room := 0.0              # 0..1, how far traction control lets the rear tyres spin in a turn
 
 
 func setup(car: String, levels: Dictionary, r: Road) -> void:
@@ -94,8 +100,7 @@ func setup(car: String, levels: Dictionary, r: Road) -> void:
 	base_len = meta["wheelbase"]
 	cg_y = spec["cg"]
 	mass = spec["mass"]
-	collision_layer = 4
-	collision_mask = 1 | 2 | 8
+	set_ghost(false)
 	contact_monitor = true
 	max_contacts_reported = 6
 	can_sleep = false
@@ -131,11 +136,11 @@ func setup(car: String, levels: Dictionary, r: Road) -> void:
 		static_n[i] = mass * G * 0.5 * (front if i < 2 else 1.0 - front)
 	for a in 2:
 		var m := static_n[a * 2] / G
-		var f := 1.62 if a == 0 else 1.74
+		var f := 1.50 if a == 0 else 1.60
 		# Soft enough to roll and dive, plus what it takes to carry the downforce at speed.
 		spring[a] = m * pow(TAU * f, 2.0) + 0.5 * AIR * float(spec["cla"]) * 6400.0 * 0.25 / 0.055
 		damper[a] = 2.0 * 0.58 * sqrt(spring[a] * m)
-		arb[a] = spring[a] * (0.42 if a == 0 else 0.26)
+		arb[a] = spring[a] * (0.24 if a == 0 else 0.12)
 	ratios.resize(6)
 	var v1 := float(spec["v1"])
 	var v6 := float(spec["v6"])
@@ -174,6 +179,15 @@ func _shapes(length: float, width: float) -> void:
 	add_child(top)
 
 
+## A ghost still drives on the road and against the barriers, but traffic goes through it.
+func set_ghost(on: bool) -> void:
+	ghost = on
+	collision_layer = 0 if on else 4
+	collision_mask = 1 | 2 | (0 if on else 8)
+	if visual:
+		visual.set_ghost(on)
+
+
 ## Puts the car on the road, rolling.
 func place(s: float, u: float, v: float) -> void:
 	var f := road.frame(s, u)
@@ -184,6 +198,10 @@ func place(s: float, u: float, v: float) -> void:
 	road_u = u
 	road_heading = road.heading(s)
 	have_last = false
+	daze = 0.0
+	drifting = 0.0
+	steer_s = 0.0
+	steer_angle = 0.0
 	for i in 4:
 		omega[i] = v / wheel_r
 	speed = v
@@ -230,6 +248,8 @@ func _physics_process(dt: float) -> void:
 	var yaw_r := -w.dot(up)       # positive turning right
 	slip_angle = atan2(v_side, maxf(v_abs, 3.0))
 	var down := 0.5 * AIR * float(spec["cla"]) * speed * speed
+	daze = maxf(0.0, daze - dt / 1.1)
+	grip_scale = 1.0 - 0.18 * daze
 	var mu := float(spec["mu"]) * grip_scale
 	var a_grip := mu * (G + down / mass)
 
@@ -254,9 +274,12 @@ func _physics_process(dt: float) -> void:
 	var com := xf * center_of_mass
 	var awd := float(spec["awd"])
 	var slip_peak := 0.0
-	var brake_force := float(spec["brake"]) * mass * G * in_brake
-	if wrecked:
-		brake_force = mass * G * 0.45
+	var rear_push := 0.0
+	var rear_room := 0.0
+	# Stopped with nobody on the gas, the brakes hold it, or it would roll away down a hill.
+	var parked := v_abs < 1.5 and in_gas < 0.05 and gear >= 0
+	var foot := 0.0 if gear < 0 else (maxf(in_brake, 0.35) if parked else in_brake)    # in reverse the pedal is the gas
+	var brake_force := float(spec["brake"]) * mass * G * foot
 	for i in 4:
 		var axle := 0 if i < 2 else 1
 		var share := (awd if axle == 0 else 1.0 - awd) * 0.5
@@ -295,9 +318,9 @@ func _physics_process(dt: float) -> void:
 		# Torque at the hub, held under what the tyre can use (traction control and ABS).
 		var room := sqrt(maxf(grip * grip - side_n[i] * side_n[i] * 0.85, grip * grip * 0.04)) * wheel_r
 		var t_drive := drive * share
-		t_drive = clampf(t_drive, -room, room * (1.0 + 0.9 * drifting))
+		t_drive = clampf(t_drive, -room, room * (1.0 + 0.9 * drifting + 0.6 * tail_room))
 		var t_brake := minf(brake_force * wheel_r * (0.31 if axle == 0 else 0.19), room * 0.97)
-		var locked := in_hand and axle == 1 and not wrecked
+		var locked := in_hand and axle == 1
 		var inertia_w := 1.4 + (0.10 * ratios[maxi(gear, 0)] * ratios[maxi(gear, 0)] * share if share > 0.0 else 0.0)
 		var a := dt / inertia_w
 		var slope := g / (base_v * SLIP_X)
@@ -316,8 +339,11 @@ func _physics_process(dt: float) -> void:
 			fx *= grip / mag
 			fy *= grip / mag
 		side_n[i] = fy
+		if axle == 1:
+			rear_push += maxf(drive * share, 0.0) / wheel_r
+			rear_room += grip
 		# Tyre forces act a little above the ground, which trims roll and pitch.
-		var lift := up * (cg_y * 0.16)
+		var lift := up * (cg_y * 0.06)
 		var force := wf * fx + wr * fy
 		apply_force(n * f, p - xf.origin)
 		apply_force(force, p + lift - xf.origin)
@@ -330,6 +356,7 @@ func _physics_process(dt: float) -> void:
 	apply_force(press, com - xf.origin)
 	total += drag + rolling + press
 
+	rear_drive = lerpf(rear_drive, rear_push / maxf(rear_room, 1.0), 1.0 - exp(-dt * 10.0))
 	last_vel = vel
 	last_force = total
 	have_last = true
@@ -338,36 +365,60 @@ func _physics_process(dt: float) -> void:
 	long_g = lerpf(long_g, acc.dot(fwd) / G, 1.0 - exp(-dt * 14.0))
 	var sl := clampf((slip_peak - 1.05) / 1.6, 0.0, 1.0) * clampf(v_abs / 8.0, 0.0, 1.0)
 	slide = lerpf(slide, sl, 1.0 - exp(-dt * 18.0))
+	# Tyres start to sing before they let go.
+	var work := smoothstep(0.80, 0.98, absf(acc.dot(right)) / a_grip) * clampf((v_abs - 14.0) / 12.0, 0.0, 1.0) if grounded > 2 else 0.0
+	squeal = lerpf(squeal, maxf(slide, work * 0.34), 1.0 - exp(-dt * 12.0))
 	_dress(dt)
 
 
 ## Turns the driver's stick into a cornering demand, then steers the front tyres to the slip
 ## angle that delivers it. Because the wheels follow the direction of travel, the car
-## counter-steers by itself in a slide, and full lock never pushes the tyres past their peak.
+## counter-steers by itself in a slide, and full lock never pushes the tyres far past their peak.
+##
+## Three things make a turn feel like a turn. The nose is thrown in first: the car is asked for
+## the body angle that loads the rear tyres, so it rotates hard and then takes its set. What the
+## front can do depends on the weight on it, so lifting off or braking tightens the line and
+## power widens it. And power through the rear wheels lets the tail out by a few degrees.
 func _steer(dt: float, vel: Vector3, r_right: Vector3, xf: Transform3D, yaw_r: float, a_grip: float, w: Vector3) -> void:
-	var rate := 5.2 if absf(in_steer) > absf(steer_s) or in_steer * steer_s < 0.0 else 11.0
+	var rate := 8.5 if absf(in_steer) > absf(steer_s) or in_steer * steer_s < 0.0 else 12.0
 	steer_s = move_toward(steer_s, clampf(in_steer, -1.0, 1.0), rate * dt)
 	var v := maxf(speed, 0.0)
-	var hand := in_hand and v > 7.0 and not wrecked
-	drifting = move_toward(drifting, 1.0 if hand or (absf(slip_angle) > 0.17 and v > 9.0) else 0.0, dt * (6.0 if hand else 1.6))
+	var hand := in_hand and v > 7.0
+	drifting = move_toward(drifting, 1.0 if hand or (absf(slip_angle) > 0.24 and v > 9.0) else 0.0, dt * (6.0 if hand else 1.6))
 	var stick := signf(steer_s) * pow(absf(steer_s), 1.25)
-	# Full stick asks for less of the grip as speed rises: quick lane changes, never a snap.
-	var a_max := minf(a_grip * lerpf(0.92, 0.70, clampf((v - 25.0) / 70.0, 0.0, 1.0)), v * v / 5.6)
+	var aero := maxf(a_grip * mass - (static_n[0] + static_n[2]) * 2.0 * float(spec["mu"]) * grip_scale, 0.0) / (float(spec["mu"]) * grip_scale)
+	var nose_n := clampf((load_n[0] + load_n[1]) / (static_n[0] * 2.0 + aero * 0.5), 0.70, 1.30)
+	nose_load = lerpf(nose_load, nose_n, 1.0 - exp(-dt * 16.0))
+	# Full stick asks for nearly all the grip, a little less as speed rises.
+	var a_max := minf(a_grip * lerpf(1.0, 0.86, clampf((v - 25.0) / 70.0, 0.0, 1.0)) * pow(nose_load, 0.65), v * v / 5.6)
 	var a_dem := stick * a_max * sensitivity
-	var hold := 0.0
-	if assist and not wrecked and v > 6.0:
+	if assist and v > 6.0:
 		# Hands off, the car settles parallel to the road; it also follows the road's bend.
 		var free := 1.0 - minf(1.0, absf(in_steer) * 1.6)
-		hold = clampf(-vel.dot(r_right) * 4.6, -a_grip * 0.94, a_grip * 0.94) * free * (1.0 - drifting * 0.7) * clampf((v - 6.0) / 8.0, 0.0, 1.0)
+		var hold := clampf(-vel.dot(r_right) * 4.6, -a_grip * 0.94, a_grip * 0.94) * free * (1.0 - drifting * 0.7) * (1.0 - daze) * clampf((v - 6.0) / 8.0, 0.0, 1.0)
 		a_dem += hold + road.pr_k * v * v
-	a_dem = clampf(a_dem, -a_grip * 0.96, a_grip * 0.96)
+	a_dem = clampf(a_dem, -a_grip, a_grip)
+	var x := a_dem / a_grip
+	var ff := 0.366 * x / (1.0 - 0.55 * x * x)
 	var want := a_dem / maxf(v, 4.0)
+	var esc := 1.6
+	tail_room = 0.0
 	if hand:
 		want = steer_s * 1.25 * clampf(1.0 - absf(slip_angle) / 0.75, 0.0, 1.0)
-	var x := a_dem / a_grip
-	var ff := 0.366 * x / (1.0 - 0.45 * x * x)
+	elif v > 8.0:
+		# The body angle this corner needs, plus what power adds.
+		var arm := base_len * float(spec["front_weight"])
+		var push := clampf(rear_drive * 1.4 - 0.35, 0.0, 1.0) * TAIL * x * absf(x)
+		var set_to := yaw_r * arm / v - SLIP_Y * ff - push
+		var off := slip_angle - set_to
+		tail_room = clampf(-off * signf(x) * -25.0, 0.0, 1.0) * clampf(absf(push) * 30.0, 0.0, 1.0)
+		want += clampf(off * 8.5, -0.75, 0.75) * (1.0 - drifting) * clampf((v - 8.0) / 8.0, 0.0, 1.0)
+		# Past a healthy angle, stability control steps in.
+		esc = lerpf(1.6, 5.0, clampf((absf(slip_angle) - 0.13) / 0.12, 0.0, 1.0))
 	var err := want - yaw_r
-	var alpha := clampf(SLIP_Y * ff + 0.13 * err, -SLIP_Y * 1.08, SLIP_Y * 1.08)
+	# Quick to add steering, slow to take it off: the nose keeps its bite while the tail loads up.
+	var lead := 0.30 if err * x > 0.0 or absf(slip_angle) > 0.13 or absf(x) < 0.2 else 0.10
+	var alpha := clampf(SLIP_Y * ff + lead * err, -SLIP_Y * 1.15, SLIP_Y * 1.15)
 	var nose := xf.origin - xf.basis.z * base_len * 0.5
 	var fv := vel + w.cross(nose - xf * center_of_mass)
 	var flow := atan2(fv.dot(xf.basis.x), maxf(fv.dot(-xf.basis.z), 1.0))
@@ -375,13 +426,9 @@ func _steer(dt: float, vel: Vector3, r_right: Vector3, xf: Transform3D, yaw_r: f
 	var target := lerpf(geo, flow + alpha, clampf((v - 3.0) / 6.0, 0.0, 1.0))
 	if speed < -0.5:
 		target = geo
-	if wrecked:
-		target = steer_angle
 	steer_angle = move_toward(steer_angle, clampf(target, -STEER_LOCK, STEER_LOCK), 9.0 * dt)
-	# Stability control: a gentle hand on the yaw, let go in a drift.
-	if not wrecked and grounded >= 3 and v > 6.0:
-		var esc := (1.0 - drifting) * 3.2 + drifting * 0.9
-		apply_torque(-xf.basis.y * izz * clampf(err * esc, -4.0, 4.0))
+	if grounded >= 3 and v > 6.0:
+		apply_torque(-xf.basis.y * izz * clampf(err * lerpf(esc, 0.9, drifting), -4.0, 4.0) * (1.0 - 0.75 * daze))
 
 
 ## Engine, turbo and gearbox. Returns torque at the driven wheels.
@@ -405,8 +452,6 @@ func _drivetrain(dt: float) -> float:
 	var want := in_gas
 	if gear < 0:
 		want = in_brake * 0.5
-	if wrecked:
-		want = 0.0
 	var before := throttle
 	throttle = move_toward(throttle, want, dt * 9.0)
 	shift_t = maxf(0.0, shift_t - dt)
@@ -418,7 +463,7 @@ func _drivetrain(dt: float) -> float:
 	if shift_t > 0.0:
 		target_rpm = maxf(road_rpm, idle)
 	rpm = lerpf(rpm, target_rpm, 1.0 - exp(-dt * (26.0 if shift_t > 0.0 else 45.0)))
-	if gear >= 0 and shift_t <= 0.0 and not wrecked:
+	if gear >= 0 and shift_t <= 0.0:
 		var x := road_rpm / redline
 		if gear < 5 and x > lerpf(0.52, 0.975, throttle) and drifting < 0.9:
 			_shift(gear + 1)

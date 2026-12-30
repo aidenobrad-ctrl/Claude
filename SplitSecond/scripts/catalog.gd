@@ -19,32 +19,32 @@ const CARS := {
 	"hoshida-raiko": {
 		"tag": "RWD  STREET COUPE", "price": 0, "mass": 1240.0, "awd": 0.0, "front_weight": 0.52,
 		"torque": 232.0, "boost": 0.42, "psi": 9.0, "spool": 0.55, "redline": 7600.0, "peak": 0.62, "v1": 19.5, "v6": 79.0,
-		"mu": 1.20, "cda": 0.63, "cla": 0.45, "brake": 0.98, "cg": 0.46, "voice": 4,
+		"mu": 1.32, "cda": 0.63, "cla": 0.45, "brake": 0.98, "cg": 0.46, "voice": 4,
 	},
 	"hoshida-kiri-rs": {
 		"tag": "AWD  RALLY SEDAN", "price": 18000, "mass": 1460.0, "awd": 0.42, "front_weight": 0.56,
 		"torque": 285.0, "boost": 0.62, "psi": 17.0, "spool": 0.62, "redline": 7400.0, "peak": 0.55, "v1": 19.0, "v6": 82.0,
-		"mu": 1.24, "cda": 0.70, "cla": 0.75, "brake": 1.02, "cg": 0.50, "voice": 4,
+		"mu": 1.36, "cda": 0.70, "cla": 0.75, "brake": 1.02, "cg": 0.50, "voice": 4,
 	},
 	"stallworth-ironside-454": {
 		"tag": "RWD  BIG-BLOCK MUSCLE", "price": 42000, "mass": 1680.0, "awd": 0.0, "front_weight": 0.54,
 		"torque": 640.0, "boost": 0.20, "psi": 6.0, "spool": 0.25, "redline": 6400.0, "peak": 0.50, "v1": 24.0, "v6": 86.0,
-		"mu": 1.20, "cda": 0.72, "cla": 0.50, "brake": 1.00, "cg": 0.50, "voice": 8,
+		"mu": 1.31, "cda": 0.72, "cla": 0.50, "brake": 1.00, "cg": 0.50, "voice": 8,
 	},
 	"halden-aster-gt": {
 		"tag": "RWD  TWIN-TURBO GT", "price": 95000, "mass": 1430.0, "awd": 0.0, "front_weight": 0.47,
 		"torque": 430.0, "boost": 0.52, "psi": 15.0, "spool": 0.42, "redline": 7800.0, "peak": 0.60, "v1": 23.0, "v6": 92.0,
-		"mu": 1.30, "cda": 0.62, "cla": 1.05, "brake": 1.12, "cg": 0.45, "voice": 6,
+		"mu": 1.42, "cda": 0.62, "cla": 1.05, "brake": 1.12, "cg": 0.45, "voice": 6,
 	},
 	"orsini-saetta": {
 		"tag": "RWD  MID-ENGINE SUPERCAR", "price": 220000, "mass": 1420.0, "awd": 0.0, "front_weight": 0.43,
 		"torque": 560.0, "boost": 0.55, "psi": 18.0, "spool": 0.36, "redline": 8600.0, "peak": 0.66, "v1": 26.0, "v6": 101.0,
-		"mu": 1.36, "cda": 0.60, "cla": 1.60, "brake": 1.20, "cg": 0.41, "voice": 10,
+		"mu": 1.50, "cda": 0.60, "cla": 1.60, "brake": 1.20, "cg": 0.41, "voice": 10,
 	},
 	"arcline-vanta": {
 		"tag": "AWD  HYPERCAR", "price": 520000, "mass": 1690.0, "awd": 0.38, "front_weight": 0.45,
 		"torque": 820.0, "boost": 0.70, "psi": 26.0, "spool": 0.30, "redline": 8400.0, "peak": 0.62, "v1": 29.0, "v6": 118.0,
-		"mu": 1.42, "cda": 0.61, "cla": 1.90, "brake": 1.28, "cg": 0.40, "voice": 12,
+		"mu": 1.57, "cda": 0.61, "cla": 1.90, "brake": 1.28, "cg": 0.40, "voice": 12,
 	},
 }
 
@@ -106,6 +106,6 @@ static func ratings(id: String, levels: Dictionary) -> Dictionary:
 		"power": kw, "top": top,
 		"SPEED": clampf((top - 55.0) / 65.0, 0.05, 1.0),
 		"ACCEL": clampf((kw * 1000.0 / float(s["mass"]) - 60.0) / 700.0, 0.05, 1.0),
-		"GRIP": clampf((float(s["mu"]) + float(s["cla"]) * 0.05 - 1.1) / 0.70, 0.05, 1.0),
+		"GRIP": clampf((float(s["mu"]) + float(s["cla"]) * 0.05 - 1.22) / 0.72, 0.05, 1.0),
 		"BRAKING": clampf((float(s["brake"]) - 0.85) / 0.75, 0.05, 1.0),
 	}

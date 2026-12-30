@@ -4,6 +4,12 @@
 uniform vec4 bend;              // curvature at the start and end, slope at the start and end
 const float CHUNK = 80.0;
 
+// A bridge's main cable: how high it hangs x metres past a tower. Towers stand 480 m apart.
+float cable_height(float x) {
+	float t = mod(x, 480.0) / 240.0 - 1.0;
+	return 4.0 + 50.0 * t * t;
+}
+
 vec3 bend_pos(vec3 p, out vec2 dir, out float slope) {
 	float s = -p.z;
 	float dk = (bend.y - bend.x) / CHUNK;

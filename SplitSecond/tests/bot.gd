@@ -9,6 +9,9 @@ var margin := 0.45                # air it wants beside other cars; less is bold
 var braking := false
 var wait := 0.0
 var last_words := ""
+var clumsy := 0.0                 # seconds between lapses, when it yanks the wheel; 0 = never
+var clock := 0.0
+var yank := 1.0
 
 const STEP := 0.12
 const LOOK := 26
@@ -26,10 +29,18 @@ func drive(run: Run, dt: float) -> void:
 	car.in_brake = 1.0 if braking else 0.0
 	car.in_gas = 0.0 if braking or car.speed > top else 1.0
 	car.in_hand = false
+	clock += dt
+	if clumsy > 0.0 and fposmod(clock, clumsy) < 0.9:
+		car.in_steer = yank
+		car.in_brake = 0.0
+		car.in_gas = 1.0
+		car.in_hand = fposmod(clock, clumsy * 2.0) < 0.7
+	elif clumsy > 0.0:
+		yank = 1.0 if int(clock / clumsy) % 3 != 1 else -1.0
 	var near := ""
 	for c in run.traffic.cars:
 		if absf(c.s - car.road_s) < 9.0:
-			near += "  [%s ds %.1f u %.1f v %.0f state %d signal %.1f]" % [c.kind, c.s - car.road_s, c.u, c.v, c.state, c.signalled]
+			near += "  [%s ds %.1f u %.1f v %.0f state %d]" % [c.kind, c.s - car.road_s, c.u, c.v, c.state]
 	last_words = "u %.1f to lane %d v %.0f lat %.1f%s" % [car.road_u, target, car.speed, lat, near]
 
 
@@ -40,7 +51,7 @@ func _plan(run: Run, lat: float) -> void:
 	var hl := float(car.meta["length"]) * 0.5
 	var pick := target
 	var brake := false
-	for lane in 4:
+	for lane in Road.lanes:
 		for slow: bool in [false, true]:
 			var clear := _clear(run, lane, slow, lat, hw, hl)
 			var score := clear * 10.0
@@ -70,12 +81,7 @@ func _clear(run: Run, lane: int, slow: bool, lat: float, hw: float, hl: float) -
 	for i in LOOK:
 		var t := i * STEP
 		for c in cars:
-			var cu := c.u
-			if c.state == TrafficCar.CHANGE:
-				cu = move_toward(cu, Road.lane_u(c.to_lane), t * 1.6)
-			elif c.state == TrafficCar.SIGNAL:
-				cu = move_toward(cu, Road.lane_u(c.to_lane), maxf(0.0, t - maxf(0.0, Traffic.MIN_SIGNAL - c.signalled)) * 1.6)
-			if absf(c.s + c.v * t - s) < c.half_l + hl + 0.8 and absf(cu - u) < c.half_w + hw + margin:
+			if absf(c.s + c.v * t - s) < c.half_l + hl + 0.8 and absf(c.u - u) < c.half_w + hw + margin:
 				return t
 		var a := clampf(((goal - u) * 0.55 - w * 0.24), -1.0, 1.0) * 9.5
 		w += a * STEP

@@ -4,13 +4,16 @@
 
 global uniform vec3 road_o;     // a point on the centre line beside the player
 global uniform vec3 road_f;     // the road's direction there (horizontal, unit)
-global uniform vec4 road_par;   // x: s at road_o (mod 40), y: curvature, z: lamp brightness, w: game time
+global uniform vec4 road_par;   // x: s at road_o (mod 80), y: curvature, z: lamp brightness, w: game time
+global uniform vec4 road_dim;   // x: half the width of our lanes, y: lamp height, z: lamp spacing (divides 80)
+global uniform vec4 lamp_col;   // colour, and brightness in w
 
-const float LAMP_H = 9.5;
-const float LAMP_GAP = 40.0;
-const float MEDIAN = 9.6;       // the median wall stands at u = -9.6
-const vec3 LAMP_COL = vec3(1.0, 0.70, 0.40);
-const float FOG_K = 0.0021;
+// The median wall stands 1.6 m left of our lanes.
+#define HALF road_dim.x
+#define LAMP_H road_dim.y
+#define LAMP_GAP road_dim.z
+#define MEDIAN (road_dim.x + 1.6)
+#define LAMP_COL lamp_col.rgb
 
 // Both carriageways share one lighting layout, mirrored about the median.
 float carriage(float u) {
@@ -32,13 +35,13 @@ vec2 world_to_road(vec3 w) {
 // Light arriving at a point from the nearest lamp of each row. n is in (right, up, forward).
 float lamp_light(float c, float s, float y, vec3 n) {
 	float e = 0.0;
-	vec3 l = vec3(7.4 - c, LAMP_H - y, -lamp_ds(s, 0.0));
+	vec3 l = vec3(HALF - 0.6 - c, LAMP_H - y, -lamp_ds(s, 0.0));
 	float d2 = dot(l, l);
 	e += max(dot(n, l) * inversesqrt(d2) + 0.12, 0.0) / d2;
-	l = vec3(-6.4 - c, LAMP_H - y, -lamp_ds(s, 20.0));
+	l = vec3(1.6 - HALF - c, LAMP_H - y, -lamp_ds(s, LAMP_GAP * 0.5));
 	d2 = dot(l, l);
 	e += max(dot(n, l) * inversesqrt(d2) + 0.12, 0.0) / d2;
-	return e * 90.0;
+	return e * 90.0 * lamp_col.w;
 }
 
 // The lamps mirrored in a surface at (c, s, y) along direction r (right, up, forward).
@@ -49,10 +52,10 @@ float lamp_mirror(float c, float s, float y, vec3 r, float rough) {
 	float wc = 0.42 + rough * t * 0.55;
 	float ws = 1.0 + rough * t * 2.4;
 	float a = lamp_ds(hs, 0.0) / ws;
-	float b = (hc - 7.4) / wc;
+	float b = (hc - HALF + 0.6) / wc;
 	float e = exp(-a * a - b * b);
-	a = lamp_ds(hs, 20.0) / ws;
-	b = (hc + 6.4) / wc;
+	a = lamp_ds(hs, LAMP_GAP * 0.5) / ws;
+	b = (hc + HALF - 1.6) / wc;
 	e += exp(-a * a - b * b);
-	return e * step(0.0, r.y) * min(1.0, 2.2 / (wc * ws) + 0.06);
+	return e * step(0.0, r.y) * min(1.0, 2.2 / (wc * ws) + 0.06) * min(lamp_col.w * 1.6, 1.0);
 }

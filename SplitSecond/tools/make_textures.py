@@ -45,8 +45,8 @@ def signs():
     s = int(W * 0.43)
     panel(0, 0, s, 512, [('Harbor District', 112), ('Pier 9  /  Old Port', 84)], [230, 650], '24')
     panel(s, 0, W, 512, [('Midnight Loop', 128), ('Downtown  /  Skyline Bridge', 88)], [230, 580, 930], None)
-    panel(0, 512, s, 1024, [('Airport', 120), ('Terminals 1 - 4', 84)], [230, 650], '31')
-    panel(s, 512, W, 1024, [('Eastside Expwy', 128), ('Neon Quarter  /  Stadium', 88)], [230, 580, 930], None)
+    panel(0, 512, s, 1024, [('Summit', 120), ('Viewpoint  /  Lodge', 84)], [230, 650], '9')
+    panel(s, 512, W, 1024, [('Canyon Pass', 128), ('Hairpins next 20 km', 88)], [230, 580, 930], None)
     im.resize((1024, 512), Image.LANCZOS).save(os.path.join(ROOT, 'assets/tex/signs.png'))
 
 

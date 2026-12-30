@@ -7,7 +7,7 @@ const PATH := "user://save.json"
 
 var credits := 0
 var best_score := 0
-var best_combo := 0
+var best_combo := 1.0
 var best_speed := 0.0
 var best_distance := 0.0
 var runs := 0
@@ -24,7 +24,11 @@ var settings := {
 	"sfx": true,
 	"quality": 0,           # 0 auto, 1 low, 2 medium, 3 high
 	"camera": 0,
+	"map": 0,               # an index into Places.ALL
+	"lanes": 4,
+	"traffic": 1,           # an index into Traffic.LEVELS
 }
+const CREDIT := 0.06              # credits per point
 var path := PATH
 
 
@@ -46,7 +50,7 @@ func load_game() -> void:
 func _apply(d: Dictionary) -> void:
 	credits = maxi(0, int(d.get("credits", 0)))
 	best_score = int(d.get("best_score", 0))
-	best_combo = int(d.get("best_combo", 0))
+	best_combo = clampf(float(d.get("best_mult", 1.0)), 1.0, 10.0)
 	best_speed = float(d.get("best_speed", 0.0))
 	best_distance = float(d.get("best_distance", 0.0))
 	runs = int(d.get("runs", 0))
@@ -73,11 +77,14 @@ func _apply(d: Dictionary) -> void:
 					TYPE_BOOL: settings[k] = bool(s[k])
 					TYPE_INT: settings[k] = int(s[k])
 					TYPE_FLOAT: settings[k] = float(s[k])
+	settings["map"] = clampi(settings["map"], 0, Places.ALL.size() - 1)
+	settings["lanes"] = clampi(settings["lanes"], 2, 4)
+	settings["traffic"] = clampi(settings["traffic"], 0, Traffic.LEVELS.size() - 1)
 
 
 func save_game() -> void:
 	var d := {
-		"version": 1, "credits": credits, "best_score": best_score, "best_combo": best_combo, "best_speed": best_speed,
+		"version": 1, "credits": credits, "best_score": best_score, "best_mult": best_combo, "best_speed": best_speed,
 		"best_distance": best_distance, "runs": runs, "car": car, "owned": owned, "settings": settings,
 	}
 	# Write beside the save and swap it in, so a killed app never leaves half a file.
@@ -156,13 +163,19 @@ func buy_colour(id: String, key: String, html: String, price: int) -> bool:
 	return true
 
 
-## Banks a finished run. Returns the credits earned.
-func bank(score: int, combo: int, top_speed: float, distance: float) -> int:
-	var earned := int(round(score * 0.05 / 10.0) * 10.0)
+static func credits_for(score: int) -> int:
+	return int(round(score * CREDIT / 10.0) * 10.0)
+
+
+## Banks a score. `paid` is how much of it was banked before, `done` that the go is over.
+## Returns the credits earned.
+func bank(score: int, paid: int, combo: float, top_speed: float, distance: float, done: bool) -> int:
+	var earned := credits_for(score) - credits_for(paid)
 	credits += earned
-	runs += 1
+	if done:
+		runs += 1
 	best_score = maxi(best_score, score)
-	best_combo = maxi(best_combo, combo)
+	best_combo = maxf(best_combo, combo)
 	best_speed = maxf(best_speed, top_speed)
 	best_distance = maxf(best_distance, distance)
 	save_game()

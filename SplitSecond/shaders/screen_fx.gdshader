@@ -4,7 +4,6 @@ render_mode unshaded, blend_premul_alpha;
 uniform float focus = 0.0;        // bullet time
 uniform float speed = 0.0;        // 0..1
 uniform float danger = 0.0;       // crash flash
-uniform float gain = 0.0;         // near-miss pulse
 uniform float clock = 0.0;        // unscaled seconds
 uniform float aspect = 1.78;
 
@@ -32,7 +31,6 @@ void fragment() {
 	streak *= smoothstep(0.62, 0.95, r) * smoothstep(0.25, 0.0, abs(r - mix(0.6, 1.2, run)));
 	col += mix(vec3(0.75, 0.85, 1.0), cyan, 0.35 + focus * 0.6) * streak * (speed * 0.28 + focus * 0.25);
 	a += speed * 0.28 * smoothstep(0.55, 1.1, r);
-	col += cyan * gain * edge * 0.35;
 	col += vec3(1.0, 0.10, 0.06) * danger * (edge * edge * 0.55 + 0.05);
 	a += danger * edge * edge * 0.45;
 	COLOR = vec4(col, clamp(a, 0.0, 0.9));

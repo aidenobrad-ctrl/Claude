@@ -160,13 +160,26 @@ func _ready() -> void:
 	check(not Save.buy_car("arcline-vanta"), "cannot buy what costs too much")
 	check(Save.buy_upgrade("hoshida-kiri-rs", "tires"), "buy an upgrade")
 	check(Save.buy_colour("hoshida-kiri-rs", "paint", "123a8c", Catalog.PAINT_PRICE), "respray")
+	Save.set_opt("map", 2)
+	Save.set_opt("lanes", 2)
+	Save.set_opt("traffic", 3)
 	var money := Save.credits
 	Save.save_game()
 	Save.credits = 0
 	Save.owned = {}
+	Save.settings["map"] = 0
+	Save.settings["lanes"] = 4
+	Save.settings["traffic"] = 0
 	Save.load_game()
 	var g := Save.garage("hoshida-kiri-rs")
 	check(Save.credits == money and Save.owned.has("hoshida-kiri-rs") and int(g["levels"]["tires"]) == 1 and str(g["paint"]) == "123a8c", "everything comes back from disk")
+	check(int(Save.opt("map")) == 2 and int(Save.opt("lanes")) == 2 and int(Save.opt("traffic")) == 3, "and so does the chosen road")
+	Save.settings["map"] = 77
+	Save.settings["lanes"] = 9
+	Save.settings["traffic"] = -4
+	Save.save_game()
+	Save.load_game()
+	check(int(Save.opt("map")) == Places.ALL.size() - 1 and int(Save.opt("lanes")) == 4 and int(Save.opt("traffic")) == 0, "a road that does not exist becomes one that does")
 	var f := FileAccess.open(Save.path, FileAccess.WRITE)
 	f.store_string("{\"credits\": \"x\", \"owned\": 5")
 	f.close()

@@ -1,6 +1,7 @@
 extends Node
 ## Plays through the whole game the way a player would move through it, several times over:
-## garage, run, wreck, results, another run, leave early, garage. Watches for leaks.
+## garage, choose a road, run, crash, ghost, results, another run, leave, garage. Every map and
+## lane count gets a turn. Watches for leaks.
 ##   godot --headless --fixed-fps 60 --path . res://tests/flow.tscn
 
 var bad := 0
@@ -37,21 +38,46 @@ func _ready() -> void:
 		garage._show_shop()
 		garage.index = 0
 		garage._show()
+		garage.route_b.pressed.emit()
+		await wait(0.2)
+		var panel: RoutePanel = null
+		for c in garage.root.get_children():
+			if c is RoutePanel:
+				panel = c
+		check(panel != null and panel.cards.size() == Places.ALL.size(), "the road panel opens")
+		panel.cards[lap].pressed.emit()
+		panel.lane_b[lap % 3].pressed.emit()
+		panel.load_b[3 - lap].pressed.emit()
+		garage.go_back()
+		await wait(0.2)
+		check(garage.route_name.text == Places.ALL[lap]["name"] and garage.route_note.text.begins_with(str(lap % 3 + 2)), "the garage shows it: %s, %s" % [garage.route_name.text, garage.route_note.text])
 		garage._go()
 		await wait(1.2)
 		var run := main.get("screen") as Run
-		check(run != null and not run.over, "DRIVE starts a run")
+		check(run != null and not run.over and Road.place == lap and Road.lanes == lap % 3 + 2 and run.traffic.level == Traffic.LEVELS[3 - lap], "DRIVE starts a run on that road")
 		await wait(3.0)
-		check(run.car.speed > 25.0 and run.score > 0.0, "the car is moving and scoring: %d km/h, %d" % [int(run.kmh()), int(run.score)])
+		check(run.car.speed > 25.0, "the car is moving: %d km/h" % int(run.kmh()))
 		var before := Save.credits
 		run.score = 20000.0
 		run.car.linear_velocity = run.car.global_basis * Vector3(26, 0, -50)     # into the barrier
-		for _i in 600:
+		await wait(1.0)
+		check(not run.over and run.hit_at > 0.0 and run.combo == 1.0, "a hard hit is not the end")
+		run.car.global_basis = Basis(Vector3.UP, PI * 0.9) * run.car.global_basis
+		run.car.linear_velocity = Vector3.ZERO
+		for _i in 420:
 			await get_tree().process_frame
-			if run.over:
+			run.pad.live = false
+			run.car.angular_velocity = Vector3.ZERO
+			if run.restarts > 0:
 				break
-		check(run.car.wrecked, "a hard hit wrecks it")
-		check(run.over and Save.credits >= before + 1000, "the results pay out: +%d" % (Save.credits - before))
+		check(run.restarts == 1 and run.car.ghost and run.score == 0.0, "left facing the wrong way, it is put back as a ghost")
+		check(Save.credits >= before + 1000, "and the score is banked: +%d" % (Save.credits - before))
+		run.hud.toggle_pause()
+		await wait(0.2)
+		run.hud._close_menu()
+		run.finish()
+		await wait(1.0)
+		check(run.over and run.hud.menu != null and run.best_go >= 20000, "ending the run shows the results")
 		run.again.emit()
 		await wait(1.5)
 		var second := main.get("screen") as Run
@@ -59,7 +85,10 @@ func _ready() -> void:
 		second.hud.toggle_pause()
 		await wait(0.3)
 		check(get_tree().paused, "paused")
-		second.retire()
+		second.hud._close_menu()
+		second.finish()
+		await wait(0.3)
+		second.leave.emit()
 		await wait(1.5)
 		check(main.get("screen") is Garage and not get_tree().paused, "back in the garage")
 		var n := int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))

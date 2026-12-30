@@ -80,3 +80,11 @@ road_par={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
 }
+road_dim={
+"type": "vec4",
+"value": Vector4(8, 9.5, 40, 0)
+}
+lamp_col={
+"type": "vec4",
+"value": Vector4(1, 0.7, 0.4, 1)
+}

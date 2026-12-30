@@ -47,6 +47,10 @@ static func _base() -> Environment:
 	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	e.tonemap_exposure = 1.12
 	e.tonemap_white = 1.8
+	if RenderingServer.get_current_rendering_method() == "gl_compatibility":
+		# The OpenGL fallback for phones without Vulkan crushes these dark scenes.
+		e.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+		e.tonemap_exposure = 3.0
 	e.glow_enabled = true
 	e.glow_intensity = 0.55
 	e.glow_strength = 0.95

@@ -98,5 +98,4 @@ void fragment() {
 	}
 	ALBEDO = col;
 	ALPHA = a;
-	PREMUL_ALPHA_FACTOR = 1.0;
 }

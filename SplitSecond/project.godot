@@ -1,0 +1,81 @@
+; Engine configuration file.
+config_version=5
+
+[application]
+
+config/name="SPLIT SECOND"
+config/description="No-hesi night highway racing. Cut traffic, build the combo, bend time."
+config/version="1.0.0"
+run/main_scene="res://main.tscn"
+config/features=PackedStringArray("4.6", "Mobile")
+boot_splash/bg_color=Color(0.02, 0.024, 0.031, 1)
+boot_splash/image="res://splash.png"
+boot_splash/stretch_mode=1
+config/icon="res://icon.png"
+
+[autoload]
+
+Save="*res://scripts/save.gd"
+Sfx="*res://scripts/sfx.gd"
+
+[display]
+
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+window/handheld/orientation=4
+window/energy_saving/keep_screen_on=true
+
+[gui]
+
+theme/default_font_multichannel_signed_distance_field=false
+
+[input_devices]
+
+pointing/emulate_touch_from_mouse=false
+pointing/emulate_mouse_from_touch=true
+sensors/enable_accelerometer=true
+sensors/enable_gravity=true
+
+[layer_names]
+
+3d_physics/layer_1="road"
+3d_physics/layer_2="walls"
+3d_physics/layer_3="player"
+3d_physics/layer_4="traffic"
+
+[physics]
+
+common/physics_ticks_per_second=120
+common/max_physics_steps_per_frame=12
+common/physics_interpolation=true
+3d/physics_engine="Jolt Physics"
+3d/default_gravity=9.81
+
+[rendering]
+
+renderer/rendering_method="mobile"
+textures/vram_compression/import_etc2_astc=true
+anti_aliasing/quality/msaa_3d=1
+environment/defaults/default_clear_color=Color(0.01, 0.012, 0.018, 1)
+reflections/sky_reflections/roughness_layers=6
+reflections/sky_reflections/fast_filter_high_quality=false
+lights_and_shadows/directional_shadow/size=1024
+lights_and_shadows/positional_shadow/atlas_size=1024
+occlusion_culling/bvh_build_quality=0
+
+[shader_globals]
+
+road_o={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+road_f={
+"type": "vec3",
+"value": Vector3(0, 0, -1)
+}
+road_par={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}

@@ -154,6 +154,26 @@ func _ready() -> void:
 	run.hud.toggle_pause()
 	check(not get_tree().paused, "resume")
 
+	print("screen shake and steering strength")
+	var worst := {}
+	for amount: float in [0.0, 0.5, 1.0]:
+		var panel := SettingsPanel.new()
+		run.hud.root.add_child(panel)
+		var s: HSlider = panel.find_child("shake", true, false)
+		s.value = amount
+		s.drag_ended.emit(true)
+		panel.queue_free()
+		run.cam.trauma = 0.0
+		run.cam.shake(0.9)
+		worst[amount] = 0.0
+		for _i in 30:
+			await get_tree().process_frame
+			worst[amount] = maxf(worst[amount], maxf(absf(run.cam.h_offset), absf(run.cam.v_offset)))
+	check(worst[0.0] == 0.0 and worst[1.0] > 0.02 and worst[0.5] < worst[1.0] * 0.9, "the slider scales it: off %.3f, half %.3f, full %.3f" % [worst[0.0], worst[0.5], worst[1.0]])
+	Save.set_opt("steer_sens", 1.6)
+	check(car.sensitivity == 1.6, "steering strength reaches the car at once")
+	Save.set_opt("steer_sens", 1.0)
+
 	print("save file")
 	Save.credits = 50000
 	check(Save.buy_car("hoshida-kiri-rs"), "buy a car")
@@ -163,6 +183,7 @@ func _ready() -> void:
 	Save.set_opt("map", 2)
 	Save.set_opt("lanes", 2)
 	Save.set_opt("traffic", 3)
+	Save.set_opt("shake", 0.35)
 	var money := Save.credits
 	Save.save_game()
 	Save.credits = 0
@@ -170,10 +191,11 @@ func _ready() -> void:
 	Save.settings["map"] = 0
 	Save.settings["lanes"] = 4
 	Save.settings["traffic"] = 0
+	Save.settings["shake"] = 1.0
 	Save.load_game()
 	var g := Save.garage("hoshida-kiri-rs")
 	check(Save.credits == money and Save.owned.has("hoshida-kiri-rs") and int(g["levels"]["tires"]) == 1 and str(g["paint"]) == "123a8c", "everything comes back from disk")
-	check(int(Save.opt("map")) == 2 and int(Save.opt("lanes")) == 2 and int(Save.opt("traffic")) == 3, "and so does the chosen road")
+	check(int(Save.opt("map")) == 2 and int(Save.opt("lanes")) == 2 and int(Save.opt("traffic")) == 3 and is_equal_approx(Save.opt("shake"), 0.35), "and so do the chosen road and screen shake")
 	Save.settings["map"] = 77
 	Save.settings["lanes"] = 9
 	Save.settings["traffic"] = -4

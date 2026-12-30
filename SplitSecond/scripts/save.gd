@@ -16,7 +16,8 @@ var car := "hoshida-raiko"
 var owned := {}
 var settings := {
 	"steer_mode": 0,        # 0 buttons, 1 slider, 2 tilt
-	"steer_sens": 1.0,
+	"steer_sens": 1.0,      # steering strength
+	"shake": 1.0,           # screen shake, 0 is off
 	"assist": true,
 	"auto_gas": true,
 	"mph": false,
@@ -79,6 +80,8 @@ func _apply(d: Dictionary) -> void:
 					TYPE_BOOL: settings[k] = bool(s[k])
 					TYPE_INT: settings[k] = int(s[k])
 					TYPE_FLOAT: settings[k] = float(s[k])
+	settings["steer_sens"] = clampf(settings["steer_sens"], 0.5, 1.6)
+	settings["shake"] = clampf(settings["shake"], 0.0, 1.5)
 	settings["map"] = clampi(settings["map"], 0, Places.ALL.size() - 1)
 	settings["lanes"] = clampi(settings["lanes"], 2, 4)
 	settings["traffic"] = clampi(settings["traffic"], 0, Traffic.LEVELS.size() - 1)

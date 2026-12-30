@@ -30,7 +30,7 @@ func drive(run: Run, dt: float) -> void:
 	car.in_gas = 0.0 if braking or car.speed > top else 1.0
 	car.in_hand = false
 	clock += dt
-	if clumsy > 0.0 and fposmod(clock, clumsy) < 0.9:
+	if clumsy > 0.0 and fposmod(clock, clumsy) < 1.2:
 		car.in_steer = yank
 		car.in_brake = 0.0
 		car.in_gas = 1.0
@@ -83,7 +83,7 @@ func _clear(run: Run, lane: int, slow: bool, lat: float, hw: float, hl: float) -
 		for c in cars:
 			if absf(c.s + c.v * t - s) < c.half_l + hl + 0.8 and absf(c.u - u) < c.half_w + hw + margin:
 				return t
-		var a := clampf(((goal - u) * 0.55 - w * 0.24), -1.0, 1.0) * 9.5
+		var a := clampf(((goal - u) * 0.55 - w * 0.24), -1.0, 1.0) * 16.0
 		w += a * STEP
 		u += w * STEP
 		v = maxf(v - 9.0 * STEP, 8.0) if slow else minf(v + 1.5 * STEP, top)

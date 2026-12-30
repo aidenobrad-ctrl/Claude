@@ -54,6 +54,8 @@ for car in hoshida-raiko hoshida-kiri-rs stallworth-ironside-454 halden-aster-gt
   scene "Vehicle physics, $car" physics car=$car
   scene "Turning, $car" handling car=$car
 done
+scene "Turning at full steering strength" handling car=arcline-vanta steer=1.6
+scene "Turning at the least steering strength" handling car=hoshida-raiko steer=0.5
 scene "Scoring" scoring
 scene "Crash, recover, ghost" recover
 scene "Garage to run and back, on every map" flow

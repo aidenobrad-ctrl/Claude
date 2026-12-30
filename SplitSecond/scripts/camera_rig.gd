@@ -75,10 +75,10 @@ func _process(delta: float) -> void:
 		# It trails the car a little, so you see the nose go in before the view comes round.
 		yaw = lerp_angle(yaw, aim, ease_to(6.8, dt))
 		pitch = lerpf(pitch, slope, ease_to(5.0, dt))
-		sway = lerpf(sway, -g_lag * 0.50, ease_to(5.0, dt))
+		sway = lerpf(sway, -g_lag * 0.32, ease_to(6.0, dt))
 		lift = lerpf(lift, -car.long_g * 0.05, ease_to(5.0, dt))
 		back = lerpf(back, clampf(car.long_g, -1.2, 1.2) * 0.34, ease_to(3.2, dt))
-		bank = lerpf(bank, -g_lag * 0.036, ease_to(5.0, dt))
+		bank = lerpf(bank, -g_lag * 0.024, ease_to(5.0, dt))
 		var length := float(m["length"])
 		var dist := length * 0.5 + 3.05 + fast * 0.55 + back - focus * 0.75
 		var high := 1.62 + float(m["height"]) * 0.28 - fast * 0.12 + lift - focus * 0.28
@@ -96,13 +96,13 @@ func _process(delta: float) -> void:
 			p = Vector3(0, 0.50, float(m["z_front"]) - 0.10)
 		var b := t.basis
 		var ahead := -b.z
-		var tilt := -g_lag * 0.020
+		var tilt := -g_lag * 0.013
 		global_transform = Transform3D(b.rotated(ahead, tilt).orthonormalized(), t * p)
 		rotate_object_local(Vector3.RIGHT, -0.045 if mode == HOOD else 0.0)
 		view = lerpf(view, lerpf(66.0, 94.0 if mode == BUMPER else 88.0, minf(fast, 1.0)) - focus * 8.0, ease_to(6.0, dt))
 	fov = view
 	# Shake: impacts, plus a fine buzz that comes in above 200 km/h.
-	var amp := trauma * trauma + maxf(0.0, fast - 0.62) * 0.030 * (1.0 - focus)
+	var amp := (trauma * trauma + maxf(0.0, fast - 0.62) * 0.030 * (1.0 - focus)) * float(Save.opt("shake"))
 	if amp > 0.0005:
 		var q := clock * 26.0
 		h_offset = noise.get_noise_2d(q, 3.0) * amp * 0.55

@@ -25,23 +25,8 @@ func _ready() -> void:
 	head.add_child(done)
 
 	_choice(v, "Steering", "steer_mode", ["BUTTONS", "SLIDER", "TILT"], [0, 1, 2])
-	var row := _row(v, "Steering sensitivity")
-	var s := HSlider.new()
-	s.min_value = 0.6
-	s.max_value = 1.4
-	s.step = 0.05
-	s.value = float(Save.opt("steer_sens"))
-	s.custom_minimum_size = Vector2(0, 54)
-	s.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	s.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	s.focus_mode = Control.FOCUS_NONE
-	var pct := Ui.label("%d%%" % int(round(s.value * 100.0)), 26, Ui.CYAN)
-	pct.custom_minimum_size.x = 76
-	pct.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	s.value_changed.connect(func(x: float) -> void: pct.text = "%d%%" % int(round(x * 100.0)))
-	s.drag_ended.connect(func(_c: bool) -> void: Save.set_opt("steer_sens", s.value))
-	row.add_child(s)
-	row.add_child(pct)
+	_slider(v, "Steering strength", "steer_sens", 0.5, 1.6)
+	_slider(v, "Screen shake", "shake", 0.0, 1.5)
 	var two := GridContainer.new()
 	two.columns = 2
 	two.add_theme_constant_override("h_separation", 34)
@@ -65,6 +50,28 @@ func _row(parent: Control, title: String, w := 250) -> HBoxContainer:
 	h.add_child(l)
 	parent.add_child(h)
 	return h
+
+
+func _slider(parent: Control, title: String, key: String, low: float, high: float) -> void:
+	var row := _row(parent, title)
+	var s := HSlider.new()
+	s.name = key
+	s.min_value = low
+	s.max_value = high
+	s.step = 0.05
+	s.value = float(Save.opt(key))
+	s.custom_minimum_size = Vector2(0, 54)
+	s.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	s.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	s.focus_mode = Control.FOCUS_NONE
+	var says := func(x: float) -> String: return "OFF" if x < 0.01 else "%d%%" % int(round(x * 100.0))
+	var pct := Ui.label(says.call(s.value), 26, Ui.CYAN)
+	pct.custom_minimum_size.x = 76
+	pct.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	s.value_changed.connect(func(x: float) -> void: pct.text = says.call(x))
+	s.drag_ended.connect(func(_c: bool) -> void: Save.set_opt(key, s.value))
+	row.add_child(s)
+	row.add_child(pct)
 
 
 func _choice(parent: Control, title: String, key: String, names: Array, values: Array, w := 250) -> void:

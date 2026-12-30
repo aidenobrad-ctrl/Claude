@@ -49,6 +49,7 @@ await() {
       launch
       sleep 3
     fi
+    answer "loading"
     sleep 2
   done
   echo "reached: $1"
@@ -86,6 +87,7 @@ await_picture() {
   shot "$1"
   until python3 "$here/look.py" "$out/$1.png" ${3:+"$out/$3.png"}; do
     [ $SECONDS -lt $end ] || fail "$2"
+    answer "drawing its first pictures"
     sleep 5
     shot "$1"
   done
@@ -106,6 +108,7 @@ launch
 sleep 3
 await "garage"
 await_picture 1-garage "the garage is not drawn"
+answer "opening the garage"
 
 # DRIVE sits at the bottom centre of the landscape screen.
 read -r w h < <(python3 -c "

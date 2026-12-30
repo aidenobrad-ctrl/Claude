@@ -14,7 +14,7 @@ Night highway traffic cutting for Android, in full 3D. Built with Godot 4.6 (Vul
 - Every run pays credits for new cars and upgrades. End a run from the pause menu.
 - The speaker button silences the game at once. The game never takes audio focus, so music from another app keeps playing.
 
-Steering is left/right buttons (slide your thumb across to switch), an analog slider, or tilt. Settings also has auto gas, sensitivity, lane assist, km/h or mph, vibration and graphics.
+Steering is left/right buttons (slide your thumb across to switch), an analog slider, or tilt. Settings also has steering strength, a screen shake slider (down to off), auto gas, lane assist, which settles the car in its lane and softens running into a barrier, km/h or mph, vibration and graphics.
 
 On a computer: arrows or WASD, Space for the handbrake, Shift for SPLIT, C for the camera, M for sound, Esc to pause.
 

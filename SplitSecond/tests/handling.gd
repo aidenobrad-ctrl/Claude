@@ -48,9 +48,11 @@ func fresh(id: String, levels: Dictionary, kmh: float) -> void:
 	road.build(1)
 	car = PlayerCar.new()
 	car.setup(id, levels, road)
+	car.sensitivity = float(args.get("steer", "1"))
 	add_child(car)
 	car.visual.setup(id, Color.WHITE, Color.BLACK, false)
 	car.collision_mask = Road.LAYER_ROAD
+	car.cushion = false           # there are no barriers on the pad
 	car.place(20.0, 0.0, kmh / 3.6)
 	car.in_gas = 0.35
 	for _i in 30:
@@ -128,6 +130,29 @@ func _bench(id: String, levels: Dictionary) -> void:
 		print("  %3d km/h  bite %.2fs  peak %.2fg  holds %.2fg  a lane in %.2fs  moved %.1fm at 0.5s, %.1fm at 1s  turned %.0f deg  yaw peak/steady %.2f  flip %.2fs  worst slip %.0f deg  lean %.1f  calm %.2fs" % [int(kmh), (t90 + 1) * DT, peak, hold, t_lane, side_half, side, turned, top_yaw / maxf(yaw[119], 0.001), t_flip, rad_to_deg(worst), lean, t_calm])
 		check(worst < 0.5, "a hard flick spins it: %.0f deg" % rad_to_deg(worst))
 		check(t_flip > 0.0, "never gets to full cornering the other way")
+	# Taps, on the road with lane assist: short ones must stay small and settle at once, or
+	# threading a gap would be a lottery.
+	var taps := ""
+	for ms: int in [60, 120, 200, 300]:
+		await fresh(id, levels, 180.0)
+		var u0 := car.road_u
+		car.in_steer = 1.0
+		for _i in int(ms * 0.12):
+			await get_tree().physics_frame
+		car.in_steer = 0.0
+		var rest := 0.0
+		var far := 0.0
+		for i in 180:
+			await get_tree().physics_frame
+			far = maxf(far, car.road_u - u0)
+			if absf(car.linear_velocity.x) > 0.25:
+				rest = (i + 1) * DT
+		taps += "  %d ms %.1fm in %.2fs" % [ms, car.road_u - u0, ms * 0.001 + rest]
+		check(far - (car.road_u - u0) < 0.35, "a %d ms tap swings back %.2f m" % [ms, far - (car.road_u - u0)])
+		check(rest < 0.9, "still sliding %.2f s after a tap" % rest)
+		if ms == 60:
+			check(far < 0.9, "the shortest tap jumps %.1f m" % far)
+	print("  taps at 180 km/h:", taps)
 	# Round and round at 80 km/h: the tightest circle it can hold.
 	await fresh(id, levels, 80.0)
 	car.in_steer = 1.0

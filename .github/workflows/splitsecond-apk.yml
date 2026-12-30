@@ -137,13 +137,21 @@ jobs:
           sdk="$ANDROID_HOME/cmdline-tools/latest/bin"
           image="system-images;android-34;google_apis;x86_64"
           (yes || true) | "$sdk/sdkmanager" --install "$image" emulator platform-tools > /dev/null
+          # Say where the phone lives: the tools' default moves with XDG_CONFIG_HOME.
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
           echo no | "$sdk/avdmanager" create avd -n phone -k "$image" -d pixel_6
-          sed -i 's/^hw.ramSize.*/hw.ramSize=4096/' ~/.android/avd/phone.avd/config.ini
+          sed -i '/^hw.ramSize/d' "$ANDROID_AVD_HOME/phone.avd/config.ini"
+          echo "hw.ramSize=4096" >> "$ANDROID_AVD_HOME/phone.avd/config.ini"
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
           nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot \
             -gpu swiftshader_indirect -cores 4 > "$RUNNER_TEMP/emulator.log" 2>&1 &
-          timeout 420 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != "1" ]; do sleep 2; done'
+          if ! timeout 420 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != "1" ]; do sleep 2; done'; then
+            tail -60 "$RUNNER_TEMP/emulator.log"
+            echo "::error::The emulator did not boot"
+            exit 1
+          fi
           sleep 10
 
       - name: Play

@@ -104,6 +104,10 @@ jobs:
           sed "s/^architectures\/arm64-v8a=.*/architectures\/arm64-v8a=false/; s/^architectures\/x86_64=.*/architectures\/x86_64=true/" -i export_presets.cfg
           "$HOME/godot/godot" --headless --path . --export-release Android build/emulator.apk > /dev/null 2>&1
           test -s build/emulator.apk
+          # And once more on OpenGL, which phones without Vulkan fall back to.
+          sed 's/^renderer\/rendering_method=.*/renderer\/rendering_method="gl_compatibility"\nrenderer\/rendering_method.mobile="gl_compatibility"/' -i project.godot
+          "$HOME/godot/godot" --headless --path . --export-release Android build/emulator-opengl.apk > /dev/null 2>&1
+          test -s build/emulator-opengl.apk
 
       - uses: actions/upload-artifact@v4
         with:
@@ -113,7 +117,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: emulator-apk
-          path: SplitSecond/build/emulator.apk
+          path: SplitSecond/build/emulator*.apk
           retention-days: 2
 
   emulator:
@@ -146,7 +150,7 @@ jobs:
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
           nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot \
-            -gpu swiftshader_indirect -cores 4 > "$RUNNER_TEMP/emulator.log" 2>&1 &
+            -gpu lavapipe -cores 4 > "$RUNNER_TEMP/emulator.log" 2>&1 &
           if ! timeout 420 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != "1" ]; do sleep 2; done'; then
             tail -60 "$RUNNER_TEMP/emulator.log"
             echo "::error::The emulator did not boot"
@@ -154,8 +158,11 @@ jobs:
           fi
           sleep 10
 
-      - name: Play
-        run: ci/smoke.sh build/emulator.apk smoke
+      - name: Play on Vulkan
+        run: ci/smoke.sh build/emulator.apk smoke/vulkan
+
+      - name: Play on OpenGL
+        run: ci/smoke.sh build/emulator-opengl.apk smoke/opengl
 
       - uses: actions/upload-artifact@v4
         if: always()

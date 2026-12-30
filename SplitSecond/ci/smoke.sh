@@ -51,6 +51,7 @@ await_picture() {
   done
 }
 
+adb shell am force-stop $app
 adb install -r "$apk" || fail "install failed"
 adb shell settings put system accelerometer_rotation 0
 adb shell settings put secure immersive_mode_confirmations confirmed
@@ -74,7 +75,7 @@ await_picture 3-run "the picture is frozen" 2-run
 adb shell pidof $app > /dev/null || fail "the game closed during a run"
 adb logcat -d > "$out/logcat.txt"
 grep -E " godot +:" "$out/logcat.txt" | sort | uniq | head -40
-if grep -E "SCRIPT ERROR|SHADER ERROR|FATAL EXCEPTION|Fatal signal" "$out/logcat.txt"; then
+if grep -E " godot +: .*ERROR|FATAL EXCEPTION|Fatal signal" "$out/logcat.txt"; then
   fail "errors in the log"
 fi
 previews

@@ -98,7 +98,6 @@ adb shell am force-stop $app
 adb install -r "$apk" || fail "install failed"
 adb shell settings put system accelerometer_rotation 0
 adb shell settings put secure immersive_mode_confirmations confirmed
-adb shell settings put secure show_ime_with_hard_keyboard 1
 # Give the phone time to reach its own home screen first.
 for _ in $(seq 30); do
   case "$(front)" in *launcher*) break ;; esac
@@ -124,12 +123,18 @@ adb shell input tap $((w - 89 * h / 720)) $((43 * h / 720))
 sleep 5
 adb shell input tap $((w / 2 + 333 * h / 720)) $((537 * h / 720))
 await "cheat codes"
-sleep 5
+for _ in $(seq 20); do
+  adb shell dumpsys input_method | grep -q "mInputShown=true" && break
+  sleep 2
+done
+sleep 3
 shot 1-keyboard
-echo "keyboard: $(adb shell dumpsys input_method | grep -m1 -oE 'mInputShown=[a-z]+')"
+adb shell dumpsys input_method | grep -q "mInputShown=true" || fail "the phone's keyboard does not come up"
+echo "the phone's keyboard is up"
 adb shell input text wow3456
-sleep 1
-adb shell input keyevent 66
+sleep 2
+shot 1-typed
+adb shell input tap $((w / 2 + 276 * h / 720)) $((129 * h / 720))
 await "code worked, +20000"
 sleep 2
 adb shell input tap $((w / 2 + 276 * h / 720)) $((55 * h / 720))

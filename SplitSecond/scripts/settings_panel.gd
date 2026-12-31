@@ -37,7 +37,20 @@ func _ready() -> void:
 	_choice(two, "Speed", "mph", ["KM/H", "MPH"], [false, true], 170)
 	_choice(two, "Vibration", "haptics", ["OFF", "ON"], [false, true], 170)
 	_choice(two, "Sound effects", "sfx", ["OFF", "ON"], [false, true], 170)
+	var cheat := Ui.button("ENTER A CODE", func() -> void: add_child(CheatPanel.new()), 25)
+	cheat.name = "cheat"
+	cheat.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_row(two, "Cheat codes", 170).add_child(cheat)
 	_choice(v, "Graphics", "quality", ["AUTO", "LOW", "MEDIUM", "HIGH"], [0, 1, 2, 3])
+
+
+## The phone's back button: out of the cheat codes first, then out of here.
+func go_back() -> void:
+	for c in get_children():
+		if c is CheatPanel:
+			(c as CheatPanel).close()
+			return
+	queue_free()
 
 
 func _row(parent: Control, title: String, w := 250) -> HBoxContainer:

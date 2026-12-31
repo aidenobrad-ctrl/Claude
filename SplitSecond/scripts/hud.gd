@@ -194,6 +194,15 @@ func toggle_pause() -> void:
 	v.add_child(quit)
 
 
+## The phone's back button.
+func go_back() -> void:
+	for c in root.get_children():
+		if c is SettingsPanel and not c.is_queued_for_deletion():
+			(c as SettingsPanel).go_back()
+			return
+	toggle_pause()
+
+
 func _open_settings() -> void:
 	var s := SettingsPanel.new()
 	root.add_child(s)

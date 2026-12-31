@@ -62,6 +62,13 @@ static func theme() -> Theme:
 	t.set_stylebox("focus", "Button", StyleBoxEmpty.new())
 	t.set_stylebox("panel", "PanelContainer", box(PANEL, LINE, 1, 8, 18))
 	t.set_stylebox("panel", "Panel", box(PANEL, LINE, 1, 8, 18))
+	t.set_stylebox("normal", "LineEdit", box(Color(1, 1, 1, 0.07), Color(BLUE, 0.7), 2, 5, 16))
+	t.set_stylebox("focus", "LineEdit", box(Color.TRANSPARENT, BLUE, 2, 5, 16))
+	t.set_color("font_color", "LineEdit", WHITE)
+	t.set_color("font_placeholder_color", "LineEdit", GREY)
+	t.set_color("caret_color", "LineEdit", CYAN)
+	t.set_color("selection_color", "LineEdit", Color(BLUE, 0.5))
+	t.set_constant("caret_width", "LineEdit", 3)
 	var groove := box(Color(1, 1, 1, 0.12), Color.TRANSPARENT, 0, 4, 0)
 	groove.content_margin_top = 4
 	groove.content_margin_bottom = 4

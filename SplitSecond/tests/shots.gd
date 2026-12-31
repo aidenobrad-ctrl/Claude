@@ -54,6 +54,13 @@ func _go() -> void:
 				g.root.add_child(RoutePanel.new())
 			if what == "garage_settings":
 				g.root.add_child(SettingsPanel.new())
+			if what == "garage_cheat":
+				var panel := SettingsPanel.new()
+				g.root.add_child(panel)
+				(panel.find_child("cheat", true, false) as Button).pressed.emit()
+				var box: CheatPanel = panel.get_child(panel.get_child_count() - 1)
+				box.code.text = str(args.get("code", "free2121"))
+				box.enter()
 			g.turn = float(args.get("turn", "2.5"))
 			await wait(1.2)
 			await snap(what)

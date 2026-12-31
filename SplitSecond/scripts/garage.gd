@@ -68,11 +68,17 @@ func _ready() -> void:
 	index = maxi(0, Catalog.ORDER.find(Save.car))
 	_ui()
 	_show()
+	Save.changed.connect(_panels)     # credits, what is owned, and km/h or mph
 
 
 func go_back() -> void:
 	for c in root.get_children():
-		if c is SettingsPanel or c is RoutePanel:
+		if c.is_queued_for_deletion():
+			continue
+		if c is SettingsPanel:
+			(c as SettingsPanel).go_back()
+			return
+		if c is RoutePanel:
 			c.queue_free()
 			return
 	Save.save_game()
@@ -372,8 +378,7 @@ func _upgrades() -> void:
 		var b := Ui.button("MAX" if price < 0 else Ui.commas(price), func() -> void:
 			if Save.buy_upgrade(id, part):
 				Sfx.shot("buy", 0.6)
-				say("%s LEVEL %d" % [Catalog.PART_NAMES[part], level + 1], Ui.CYAN)
-				_panels(), 26)
+				say("%s LEVEL %d" % [Catalog.PART_NAMES[part], level + 1], Ui.CYAN), 26)
 		b.custom_minimum_size = Vector2(122, 66)
 		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		b.disabled = not mine or price < 0 or Save.credits < price
@@ -419,8 +424,7 @@ func _swatches(key: String, colors: Array[Color], price: int) -> void:
 	var act := Ui.button("APPLY   %s CR" % Ui.commas(price) if fresh else "FITTED", func() -> void:
 		if Save.buy_colour(id, key, pick, price):
 			Sfx.shot("buy", 0.6)
-			say("LOOKING SHARP", Ui.CYAN)
-			_panels(), 28)
+			say("LOOKING SHARP", Ui.CYAN), 28)
 	act.custom_minimum_size.y = 66
 	act.disabled = not mine or not fresh or Save.credits < price
 	shop.add_child(act)
@@ -437,7 +441,6 @@ func _go() -> void:
 	elif Save.buy_car(id):
 		Sfx.shot("buy", 0.9)
 		say("%s IS YOURS" % Catalog.display_name(id).to_upper(), Ui.CYAN)
-		_panels()
 
 
 # ---- Turntable -----------------------------------------------------------------------------------

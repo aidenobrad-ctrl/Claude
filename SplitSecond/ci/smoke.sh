@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Installs an APK on the running emulator, taps DRIVE, steers, and checks that the garage and
-# the road are really drawn, that a run starts and the car moves, and that nothing failed.
+# Installs an APK on the running emulator, types a cheat code, taps DRIVE, steers, and checks
+# that the code works on Android's own keyboard, that the garage and the road are really drawn,
+# that a run starts and the car moves, and that nothing failed.
 # Usage: ci/smoke.sh <apk> <folder for screenshots>
 set -uo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
@@ -97,6 +98,7 @@ adb shell am force-stop $app
 adb install -r "$apk" || fail "install failed"
 adb shell settings put system accelerometer_rotation 0
 adb shell settings put secure immersive_mode_confirmations confirmed
+adb shell settings put secure show_ime_with_hard_keyboard 1
 # Give the phone time to reach its own home screen first.
 for _ in $(seq 30); do
   case "$(front)" in *launcher*) break ;; esac
@@ -110,12 +112,33 @@ await "garage"
 await_picture 1-garage "the garage is not drawn"
 answer "opening the garage"
 
-# DRIVE sits at the bottom centre of the landscape screen.
 read -r w h < <(python3 -c "
 import struct, sys
 print(*struct.unpack('>II', open(sys.argv[1], 'rb').read(24)[16:24]))" "$out/1-garage.png")
 echo "screen ${w}x${h}"
 [ "$w" -gt "$h" ] || fail "not in landscape"
+
+# Settings, ENTER A CODE, type one, and DONE twice. Places are in the interface's own units,
+# where the screen is 720 high.
+adb shell input tap $((w - 89 * h / 720)) $((43 * h / 720))
+sleep 5
+adb shell input tap $((w / 2 + 333 * h / 720)) $((537 * h / 720))
+await "cheat codes"
+sleep 5
+shot 1-keyboard
+echo "keyboard: $(adb shell dumpsys input_method | grep -m1 -oE 'mInputShown=[a-z]+')"
+adb shell input text wow3456
+sleep 1
+adb shell input keyevent 66
+await "code worked, +20000"
+sleep 2
+adb shell input tap $((w / 2 + 276 * h / 720)) $((55 * h / 720))
+sleep 3
+adb shell input tap $((w / 2 + 387 * h / 720)) $((116 * h / 720))
+sleep 3
+answer "typing a cheat code"
+
+# DRIVE sits at the bottom centre of the landscape screen.
 adb shell input tap $((w / 2)) $((h * 91 / 100))
 await "run"
 await "driven 100 m"

@@ -73,6 +73,19 @@ static func upgrade_price(id: String, level: int) -> int:
 	return int(round(base * pow(1.65, level) / 50.0) * 50.0)
 
 
+## Everything still to buy: the cars that are missing, and every upgrade up to the top level.
+static func cost_to_max(owned: Dictionary) -> int:
+	var sum := 0
+	for id in ORDER:
+		var levels: Dictionary = owned[id]["levels"] if owned.has(id) else {}
+		if not owned.has(id):
+			sum += int(CARS[id]["price"])
+		for part in PARTS:
+			for level in range(int(levels.get(part, 0)), MAX_LEVEL):
+				sum += upgrade_price(id, level)
+	return sum
+
+
 ## The car's physics numbers with its upgrades fitted.
 static func tuned(id: String, levels: Dictionary) -> Dictionary:
 	var s: Dictionary = CARS[id].duplicate()

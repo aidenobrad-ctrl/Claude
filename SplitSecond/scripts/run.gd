@@ -128,7 +128,7 @@ func go_back() -> void:
 	if over:
 		leave.emit()
 	else:
-		hud.toggle_pause()
+		hud.go_back()
 
 
 func _physics_process(dt: float) -> void:

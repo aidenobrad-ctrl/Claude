@@ -38,6 +38,43 @@ func settle(n := 6) -> void:
 	await get_tree().process_frame
 
 
+## Types on a keyboard, one key at a time. \n is Enter.
+func type(text: String) -> void:
+	for ch in text:
+		for down: bool in [true, false]:
+			var e := InputEventKey.new()
+			e.pressed = down
+			e.keycode = KEY_ENTER if ch == "\n" else OS.find_keycode_from_string(ch.to_upper())
+			if ch == " ":
+				e.keycode = KEY_SPACE
+			e.physical_keycode = e.keycode
+			e.unicode = 0 if ch == "\n" else ch.unicode_at(0)
+			Input.parse_input_event(e)
+		await get_tree().process_frame
+
+
+## Enter puts the keyboard away; a tap on the box brings it back.
+func tap_box(cheat: CheatPanel) -> void:
+	check(not cheat.code.is_editing(), "Enter finishes typing")
+	var p := cheat.code.get_global_rect().get_center()
+	touch(0, p, true)
+	touch(0, p, false)
+	await get_tree().process_frame
+	check(cheat.code.is_editing(), "a tap on the box starts again")
+
+
+## Buys every car and every upgrade the way the garage does. False if the money runs out.
+func buy_all() -> bool:
+	for id in Catalog.ORDER:
+		if not Save.owned.has(id) and not Save.buy_car(id):
+			return false
+		for part in Catalog.PARTS:
+			while int(Save.owned[id]["levels"][part]) < Catalog.MAX_LEVEL:
+				if not Save.buy_upgrade(id, part):
+					return false
+	return true
+
+
 func _ready() -> void:
 	Save.path = "user://controls.json"
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Save.path))
@@ -174,7 +211,60 @@ func _ready() -> void:
 	check(car.sensitivity == 1.6, "steering strength reaches the car at once")
 	Save.set_opt("steer_sens", 1.0)
 
+	print("cheat codes")
+	run.hud.toggle_pause()
+	run.hud._open_settings()
+	await get_tree().process_frame
+	var set_p: SettingsPanel = run.hud.root.get_child(run.hud.root.get_child_count() - 1)
+	(set_p.find_child("cheat", true, false) as Button).pressed.emit()
+	await get_tree().process_frame
+	var cheat: CheatPanel = set_p.get_child(set_p.get_child_count() - 1)
+	check(cheat.code.is_editing() and cheat.get_child(0).get_global_rect().end.y < 250.0, "the box is ready to type in, above the keyboard: ends at %d of 720" % int(cheat.get_child(0).get_global_rect().end.y))
+	var steer := car.in_steer
+	Save.owned = {"hoshida-raiko": Save.fresh("hoshida-raiko")}
+	Save.credits = 130
+	await type("Wow3456 \n")
+	check(Save.credits == 20130 and cheat.code.text == "", "typing wow3456 gives 20,000: %d" % Save.credits)
+	await tap_box(cheat)
+	await type("wow3456\n")
+	check(Save.credits == 40130, "and again")
+	await tap_box(cheat)
+	await type("wow345\n")
+	check(Save.credits == 40130 and cheat.note.text == "That code does not work", "a wrong code gives nothing and says so")
+	cheat.code.clear()
+	await tap_box(cheat)
+	await type("free2121\n")
+	var need := Save.credits
+	await tap_box(cheat)
+	await type("free2121\n")
+	check(Save.credits == need, "free2121 a second time gives nothing more")
+	check(get_tree().paused and car.in_steer == steer and Save.opt("sfx"), "typing does not press the game's own keys")
+	run.go_back()
+	await get_tree().process_frame
+	check(not is_instance_valid(cheat) and is_instance_valid(set_p) and get_tree().paused, "back leaves the codes")
+	run.go_back()
+	await get_tree().process_frame
+	check(not is_instance_valid(set_p) and get_tree().paused, "back leaves the settings")
+	run.go_back()
+	check(not get_tree().paused, "back carries on driving")
+	check(buy_all() and Save.credits == 0, "from nothing, %s buys and maxes every car with %d left over" % [Ui.commas(need), Save.credits])
+	Cheats.enter("free2121")
+	check(Save.credits == 0, "with everything maxed it gives nothing")
+	# From part way: some cars, some upgrades, some money.
+	Save.owned = {"hoshida-raiko": Save.fresh("hoshida-raiko"), "orsini-saetta": Save.fresh("orsini-saetta")}
+	Save.owned["orsini-saetta"]["levels"]["turbo"] = 3
+	Save.owned["hoshida-raiko"]["levels"]["aero"] = 5
+	Save.credits = 77777
+	Cheats.enter("free2121")
+	check(Save.credits > 77777 and buy_all() and Save.credits == 0, "from part way it tops up to exactly enough too")
+	Save.credits = 9000000
+	Save.owned = {"hoshida-raiko": Save.fresh("hoshida-raiko")}
+	Cheats.enter("free2121")
+	check(Save.credits == 9000000, "it never takes credits away")
+
 	print("save file")
+	Save.owned = {"hoshida-raiko": Save.fresh("hoshida-raiko")}
+	Save.car = "hoshida-raiko"
 	Save.credits = 50000
 	check(Save.buy_car("hoshida-kiri-rs"), "buy a car")
 	check(not Save.buy_car("arcline-vanta"), "cannot buy what costs too much")

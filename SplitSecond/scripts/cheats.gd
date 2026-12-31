@@ -7,8 +7,7 @@ const MAX_ALL := "free2121"       # tops the credits up to what is left to buy
 
 ## Tries a code. Returns {ok, text}: whether it worked, and what to tell the player.
 static func enter(typed: String) -> Dictionary:
-	# Phone keyboards like to add a capital at the start and a space at the end.
-	var code := typed.replace(" ", "").to_lower()
+	var code := typed.strip_edges().to_lower()
 	var gain := 0
 	if code == MAX_ALL:
 		var cost := Catalog.cost_to_max(Save.owned)
@@ -20,7 +19,7 @@ static func enter(typed: String) -> Dictionary:
 	elif FLAT.has(code):
 		gain = FLAT[code]
 	else:
-		return {"ok": false, "text": "Type a code first" if code == "" else "That code does not work"}
+		return {"ok": false, "text": "Type a code first" if code == "" else "%s is not a code" % code}
 	Save.credits += gain
 	Save.save_game()
 	Save.changed.emit()

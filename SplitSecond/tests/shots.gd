@@ -61,6 +61,10 @@ func _go() -> void:
 				var box: CheatPanel = panel.get_child(panel.get_child_count() - 1)
 				box.code.text = str(args.get("code", "free2121"))
 				box.enter()
+				await wait(0.2)
+				for id: String in ["w", "o", "3", "6", "enter"]:
+					var at: Vector2 = (box.keys[id] as Button).get_global_rect().get_center()
+					print("key %s at %+d, %d" % [id, int(at.x - box.size.x * 0.5), int(at.y)])   # for ci/smoke.sh
 			g.turn = float(args.get("turn", "2.5"))
 			await wait(1.2)
 			await snap(what)

@@ -53,14 +53,16 @@ func type(text: String) -> void:
 		await get_tree().process_frame
 
 
-## Enter puts the keyboard away; a tap on the box brings it back.
-func tap_box(cheat: CheatPanel) -> void:
-	check(not cheat.code.is_editing(), "Enter finishes typing")
-	var p := cheat.code.get_global_rect().get_center()
-	touch(0, p, true)
-	touch(0, p, false)
-	await get_tree().process_frame
-	check(cheat.code.is_editing(), "a tap on the box starts again")
+## Taps the cheat panel's own keys with two thumbs, the second down before the first is up.
+func thumbs(cheat: CheatPanel, ids: Array) -> void:
+	for i in ids.size():
+		touch(i % 2, (cheat.keys[ids[i]] as Button).get_global_rect().get_center(), true)
+		if i % 2 == 1 or i == ids.size() - 1:
+			await get_tree().process_frame
+			touch(0, Vector2.ZERO, false)
+			if i % 2 == 1:
+				touch(1, Vector2.ZERO, false)
+		await get_tree().process_frame
 
 
 ## Buys every car and every upgrade the way the garage does. False if the money runs out.
@@ -219,25 +221,27 @@ func _ready() -> void:
 	(set_p.find_child("cheat", true, false) as Button).pressed.emit()
 	await get_tree().process_frame
 	var cheat: CheatPanel = set_p.get_child(set_p.get_child_count() - 1)
-	check(cheat.code.is_editing() and cheat.get_child(0).get_global_rect().end.y < 250.0, "the box is ready to type in, above the keyboard: ends at %d of 720" % int(cheat.get_child(0).get_global_rect().end.y))
+	await get_tree().process_frame
+	var tall := (cheat.keys["1"] as Button).find_parent("*PanelContainer*") as Control
+	check(cheat.keys.size() == 38 and tall.size.y < 690.0 and tall.size.x < 1200.0, "36 letters and digits, delete and enter fit the screen: %d x %d of 1280 x 720" % [int(tall.size.x), int(tall.size.y)])
 	var steer := car.in_steer
 	Save.owned = {"hoshida-raiko": Save.fresh("hoshida-raiko")}
 	Save.credits = 130
-	await type("Wow3456 \n")
-	check(Save.credits == 20130 and cheat.code.text == "", "typing wow3456 gives 20,000: %d" % Save.credits)
-	await tap_box(cheat)
-	await type("wow3456\n")
-	check(Save.credits == 40130, "and again")
-	await tap_box(cheat)
-	await type("wow345\n")
-	check(Save.credits == 40130 and cheat.note.text == "That code does not work", "a wrong code gives nothing and says so")
-	cheat.code.clear()
-	await tap_box(cheat)
-	await type("free2121\n")
+	await thumbs(cheat, ["w", "o", "w", "3", "4", "5", "6"])
+	check(cheat.code.text == "wow3456", "two quick thumbs miss nothing: " + cheat.code.text)
+	await thumbs(cheat, ["enter"])
+	check(Save.credits == 20130 and cheat.code.text == "", "wow3456 gives 20,000: %d" % Save.credits)
+	await thumbs(cheat, ["w", "o", "w", "3", "4", "5", "7", "delete", "6", "enter"])
+	check(Save.credits == 40130, "and again, after correcting a slip")
+	await thumbs(cheat, ["w", "o", "w", "enter"])
+	check(Save.credits == 40130 and cheat.note.text == "wow is not a code" and cheat.code.text == "", "a wrong code gives nothing and says so")
+	await thumbs(cheat, ["f", "r", "e", "e", "2", "1", "2", "1", "enter"])
 	var need := Save.credits
-	await tap_box(cheat)
-	await type("free2121\n")
-	check(Save.credits == need, "free2121 a second time gives nothing more")
+	await thumbs(cheat, ["f", "r", "e", "e", "2", "1", "2", "1", "enter"])
+	check(need > 40130 and Save.credits == need, "free2121 a second time gives nothing more")
+	await type("Wow3456 \n")
+	check(Save.credits == need + 20000, "a real keyboard works too")
+	Save.credits = need
 	check(get_tree().paused and car.in_steer == steer and Save.opt("sfx"), "typing does not press the game's own keys")
 	run.go_back()
 	await get_tree().process_frame

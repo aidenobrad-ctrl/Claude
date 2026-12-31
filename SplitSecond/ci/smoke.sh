@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Installs an APK on the running emulator, types a cheat code, taps DRIVE, steers, and checks
-# that the code works on Android's own keyboard, that the garage and the road are really drawn,
-# that a run starts and the car moves, and that nothing failed.
+# that the code pays out, that the garage and the road are really drawn, that a run starts and
+# the car moves, and that nothing failed.
 # Usage: ci/smoke.sh <apk> <folder for screenshots>
 set -uo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
@@ -117,30 +117,31 @@ print(*struct.unpack('>II', open(sys.argv[1], 'rb').read(24)[16:24]))" "$out/1-g
 echo "screen ${w}x${h}"
 [ "$w" -gt "$h" ] || fail "not in landscape"
 
-# Settings, ENTER A CODE, type one, and DONE twice. Places are in the interface's own units,
-# where the screen is 720 high.
+# Settings, ENTER A CODE, tap one out on the game's own keys, and DONE twice.
+# Places are across from the middle and down from the top, where the screen is 720 high.
+press() {
+  adb shell input tap $((w / 2 + $1 * h / 720)) $(($2 * h / 720))
+  sleep "${3:-1}"
+}
 adb shell input tap $((w - 89 * h / 720)) $((43 * h / 720))
 sleep 5
-adb shell input tap $((w / 2 + 333 * h / 720)) $((537 * h / 720))
+press 333 537
 await "cheat codes"
-for _ in $(seq 20); do
-  adb shell dumpsys input_method | grep -q "mInputShown=true" && break
-  sleep 2
-done
 sleep 3
-shot 1-keyboard
-adb shell dumpsys input_method | grep -q "mInputShown=true" || fail "the phone's keyboard does not come up"
-echo "the phone's keyboard is up"
-adb shell input text wow3456
-sleep 2
+press -329 413   # w
+press 329 413    # o
+press -329 413   # w
+press -235 329   # 3
+press -141 329   # 4
+press -47 329    # 5
+press 47 329 3   # 6
 shot 1-typed
-adb shell input tap $((w / 2 + 276 * h / 720)) $((129 * h / 720))
+press 387 206    # ENTER
 await "code worked, +20000"
 sleep 2
-adb shell input tap $((w / 2 + 276 * h / 720)) $((55 * h / 720))
-sleep 3
-adb shell input tap $((w / 2 + 387 * h / 720)) $((116 * h / 720))
-sleep 3
+shot 1-worked
+press 387 133 3  # DONE
+press 387 116 3  # and DONE in the settings
 answer "typing a cheat code"
 
 # DRIVE sits at the bottom centre of the landscape screen.

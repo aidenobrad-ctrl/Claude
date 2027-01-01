@@ -59,3 +59,23 @@ Measured in headless tests: 0–100 km/h in about 3.4–3.8 s, and about 1.1 g o
 - CAM, ROAD, RACE and pause buttons sit under the minimap in portrait, or along the top in landscape.
 - Phones vibrate on impacts, landings and button presses, where the browser allows it.
 - Phones and low-core devices automatically get a lighter quality setting.
+
+---
+
+# Nine Sixteen
+
+A 9:16 video editor for TikTok that runs in the browser. Everything is in `video-editor/index.html`, with no libraries and no build step. Open the file in Chrome, Edge or Safari.
+
+- **Your files.** Add photos, videos and audio by picking, dropping or pasting. They stay in your browser; nothing is uploaded.
+- **Presets.** 361 visual presets: templates, color looks, effects, transitions, motion, speed curves, text styles and animations, and stickers. Most play as animated tiles. There are also 12 music loops and 16 sound effects, all generated in the browser. Filter them by 2026 or 2027. The 2027 set is a forward-looking pick, not trend data.
+- **Timeline.** Split, trim, reorder, duplicate, undo and redo, with layers, green screen, captions and SRT import. Cut to beat finds the tempo of your own track.
+- **Preview.** Plays live as you edit, with a full-screen mode and a guide that shows roughly where the TikTok buttons and caption sit.
+- **Export.** MP4 at 1080 x 1920 or 720 x 1280, at 24, 30 or 60 frames a second. Each frame is drawn separately, so a slow device takes longer but drops nothing. Browsers without a frame encoder record the preview in real time instead.
+
+| Key | Action |
+| --- | --- |
+| Space | Play or pause |
+| S / D / Delete | Split / duplicate / delete |
+| ← → (Shift) | Step one frame (one second) |
+| Ctrl or Cmd + Z, Y | Undo, redo |
+| F / Esc | Full screen / leave |
